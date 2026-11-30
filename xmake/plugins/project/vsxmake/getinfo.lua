@@ -649,7 +649,11 @@ function main(outputdir, vsinfo)
                 end
 
                 -- save deps
-                _target.deps = table.unique(table.join(_target.deps or {}, table.orderkeys(target:deps()), nil))
+                local deps = {}
+                for _, dep in table.orderpairs(target:deps()) do
+                    table.insert(deps, dep:fullname())
+                end
+                _target.deps = table.unique(table.join(_target.deps or {}, deps))
 
                 if _target.projkind == "csharp" then
                     _target._references = _make_csharp_references(target, mode, arch, targetinfo.vsarch, _target._references)
