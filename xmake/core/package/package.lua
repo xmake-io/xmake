@@ -2218,6 +2218,12 @@ function _instance:exists()
     return self._FETCHINFO ~= nil
 end
 
+-- clear the cached package info
+function _instance:_clear_cache()
+    self._FETCHINFO = nil
+    self._MANIFEST = nil
+end
+
 -- fetch library dependencies
 function _instance:fetch_librarydeps()
     local fetchinfo = self:fetch()
