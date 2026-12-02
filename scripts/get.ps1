@@ -11,7 +11,7 @@ param (
 )
 
 & {
-    $LastRelease = "v3.1.2"
+    $LastRelease = "v3.1.3"
     $ErrorActionPreference = 'Stop'
 
     function writeErrorTip($msg) {
