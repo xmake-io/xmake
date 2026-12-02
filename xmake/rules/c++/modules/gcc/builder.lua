@@ -221,7 +221,7 @@ function make_module_job(target, module, opt)
     local module_mapper
     if module.deps then
         module_mapper = _get_modulemapper_file(target, module)
-        target:fileconfig_add(module.sourcefile, {force = {cxxflags = {module_mapperflag .. module_mapper}}})
+        target:fileconfig_add(module.sourcefile, {force = {cxxflags = {{module_mapperflag .. module_mapper}}}})
         _generate_modulemapper_file(target, module)
     end
 
@@ -270,7 +270,7 @@ function make_module_buildcmds(target, batchcmds, module, opt)
     local module_mapper
     if module.deps then
         module_mapper = _get_modulemapper_file(target, module)
-        target:fileconfig_add(module.sourcefile, {force = {cxxflags = {module_mapperflag .. module_mapper}}})
+        target:fileconfig_add(module.sourcefile, {force = {cxxflags = {{module_mapperflag .. module_mapper}}}})
         _generate_modulemapper_file(target, module)
     end
 
