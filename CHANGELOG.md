@@ -2,6 +2,8 @@
 
 ## master
 
+## v3.1.3
+
 ### New features
 
 * [#7885](https://github.com/xmake-io/xmake/pull/7885): Support QML AOT compilation with `qmlcachegen`
@@ -2636,6 +2638,8 @@
 # 更新日志
 
 ## master
+
+## v3.1.3
 
 ### 新特性
 
