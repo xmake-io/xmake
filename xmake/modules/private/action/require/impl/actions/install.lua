@@ -620,6 +620,13 @@ function main(package)
                 end
                 os.tryrm(installdir)
 
+                -- https://github.com/xmake-io/xmake/pull/7930
+                -- clear the cached package info when install failed, 
+                -- otherwise this failed package will still be seen as installed, e.g. the
+                -- optional package was installed successfully but its `on_test` failed, and
+                -- then `has_package()` returns true while the headers/libraries are gone
+                package:_clear_cache()
+
                 -- the addon is registered before testing it, its `on_test` needs to use it,
                 -- e.g. xmake create -t esp32.blink, so we need to unregister it again here,
                 -- otherwise it would be seen as installed while its files are gone
