@@ -222,12 +222,17 @@ function make_module_job(target, module, opt)
     if module.deps then
         module_mapper = _get_modulemapper_file(target, module)
         target:fileconfig_add(module.sourcefile, {force = {cxxflags = {{module_mapperflag .. module_mapper}}}})
-        _generate_modulemapper_file(target, module)
     end
 
     local build = should_build(target, module)
     local bmi = opt and opt.bmi
     local objectfile = opt and opt.objectfile
+
+    -- regenerate module mapper if the mapper file doesn't exist (deleted/moved)
+    -- See https://github.com/xmake-io/xmake/pull/7931
+    if module.deps and (build or not os.isfile(module_mapper)) then
+        _generate_modulemapper_file(target, module)
+    end
 
     if build then
         if not dryrun then
@@ -271,12 +276,17 @@ function make_module_buildcmds(target, batchcmds, module, opt)
     if module.deps then
         module_mapper = _get_modulemapper_file(target, module)
         target:fileconfig_add(module.sourcefile, {force = {cxxflags = {{module_mapperflag .. module_mapper}}}})
-        _generate_modulemapper_file(target, module)
     end
 
     local build = should_build(target, module)
     local bmi = opt and opt.bmi
     local objectfile = opt and opt.objectfile
+
+    -- regenerate module mapper if the mapper file doesn't exist (deleted/moved)
+    -- See https://github.com/xmake-io/xmake/pull/7931
+    if module.deps and (build or not os.isfile(module_mapper)) then
+        _generate_modulemapper_file(target, module)
+    end
 
     if build then
         local objectdir = path.directory(module.objectfile)
