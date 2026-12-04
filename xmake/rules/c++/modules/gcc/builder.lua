@@ -136,6 +136,10 @@ end
 -- dependent object files be rebuilt, e.g. after running project generators.
 function _write_mapper_file_if_changed(mapper_path, mapper_content)
     if not os.isfile(mapper_path) or io.readfile(mapper_path, {encoding = "binary"}) ~= mapper_content then
+        local mapperdir = path.directory(mapper_path)
+        if not os.isdir(mapperdir) then
+            os.mkdir(mapperdir)
+        end
         io.writefile(mapper_path, mapper_content, {encoding = "binary"})
     end
 end
@@ -183,7 +187,8 @@ function _get_maplines(target, module)
 end
 
 function _get_modulemapper_file(target, module)
-    return path.join(os.tmpdir(), hash.md5(bytes(target:fullname() .. "/" .. module.sourcefile)), path.filename(module.sourcefile) .. ".mapper.txt")
+    local mapper_name = hash.md5(bytes(target:fullname() .. "/" .. module.sourcefile)) .. ".mapper.txt"
+    return path.join(target:autogendir(), "gcc", "module-mapper", mapper_name)
 end
 
 -- generate a module mapper file for build a module
@@ -216,12 +221,18 @@ function make_module_job(target, module, opt)
     local module_mapper
     if module.deps then
         module_mapper = _get_modulemapper_file(target, module)
-        target:fileconfig_add(module.sourcefile, {force = {cxxflags = {module_mapperflag .. module_mapper}}})
+        target:fileconfig_add(module.sourcefile, {force = {cxxflags = {{module_mapperflag .. module_mapper}}}})
     end
 
     local build = should_build(target, module)
     local bmi = opt and opt.bmi
     local objectfile = opt and opt.objectfile
+
+    -- regenerate module mapper if the mapper file doesn't exist (deleted/moved)
+    -- See https://github.com/xmake-io/xmake/pull/7931
+    if module.deps and (build or not os.isfile(module_mapper)) then
+        _generate_modulemapper_file(target, module)
+    end
 
     if build then
         if not dryrun then
@@ -235,10 +246,6 @@ function make_module_job(target, module, opt)
                     os.mkdir(bmidir)
                 end
             end
-        end
-
-        if module.deps then
-            _generate_modulemapper_file(target, module)
         end
 
         local flags = {"-x", "c++"}
@@ -268,13 +275,18 @@ function make_module_buildcmds(target, batchcmds, module, opt)
     local module_mapper
     if module.deps then
         module_mapper = _get_modulemapper_file(target, module)
-        target:fileconfig_add(module.sourcefile, {force = {cxxflags = {module_mapperflag .. module_mapper}}})
+        target:fileconfig_add(module.sourcefile, {force = {cxxflags = {{module_mapperflag .. module_mapper}}}})
     end
 
-    -- generate and append module mapper file
     local build = should_build(target, module)
     local bmi = opt and opt.bmi
     local objectfile = opt and opt.objectfile
+
+    -- regenerate module mapper if the mapper file doesn't exist (deleted/moved)
+    -- See https://github.com/xmake-io/xmake/pull/7931
+    if module.deps and (build or not os.isfile(module_mapper)) then
+        _generate_modulemapper_file(target, module)
+    end
 
     if build then
         local objectdir = path.directory(module.objectfile)
@@ -282,10 +294,6 @@ function make_module_buildcmds(target, batchcmds, module, opt)
         if module.bmifile then
             local bmidir = path.directory(module.bmifile)
             batchcmds:mkdir(bmidir)
-        end
-
-        if module.deps then
-            _generate_modulemapper_file(target, module)
         end
 
         local flags = {"-x", "c++"}
