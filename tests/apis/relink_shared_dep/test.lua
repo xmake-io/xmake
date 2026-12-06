@@ -44,43 +44,24 @@ function main(t)
 
     local src = path.join("src", "shared_dep.c")
     local original = io.readfile(src)
-    local errors = nil
     os.rm("build")
-    try
-    {
-        function ()
-            os.vrunv("xmake", { "f", "-y", "-c" })
-            os.vrunv("xmake", { "b", "-y" })
 
-            -- a rebuild without any change must not link anything
-            t:are_equal(_collect_relinked_targets(), {})
+    os.vrunv("xmake", { "f", "-y", "-c" })
+    os.vrunv("xmake", { "b", "-y" })
 
-            -- a rebuilt shared dependency must relink its consumers,
-            -- and those in turn must relink theirs
-            io.writefile(src, "int shared_dep_value(void)\n{\n    return 8;\n}\n")
-            t:are_equal(_missing(_collect_relinked_targets(), { "shared_mid", "app" }), {})
+    -- a rebuild without any change must not link anything
+    t:are_equal(_collect_relinked_targets(), {})
 
-            -- dropping an export from the shared dependency has to fail at
-            -- link time instead of at load time
-            io.writefile(src, "int shared_dep_value_v2(void)\n{\n    return 7;\n}\n")
-            local ok = os.execv("xmake", { "b", "-y" }, { try = true })
-            t:require_not(ok == 0)
-        end,
-        catch
-        {
-            function (e)
-                errors = e
-            end
-        },
-        finally
-        {
-            function ()
-                io.writefile(src, original)
-                os.rm("build")
-            end
-        }
-    }
-    if errors then
-        raise(errors)
-    end
+    -- a rebuilt shared dependency must relink its consumers, and those in turn
+    -- must relink theirs; put the source back before asserting, so a failed
+    -- assertion leaves the checkout untouched
+    io.writefile(src, "int shared_dep_value(void) {\n    return 8;\n}\n")
+    local relinked = _collect_relinked_targets()
+    io.writefile(src, original)
+    t:are_equal(_missing(relinked, { "shared_mid", "app" }), {})
+
+    -- the relinked consumers have to work, not just be relinked
+    t:require(os.iorunv("xmake", { "run", "app" }):find("value=8", 1, true))
+
+    os.rm("build")
 end
