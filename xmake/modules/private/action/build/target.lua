@@ -734,12 +734,12 @@ end
 -- https://github.com/xmake-io/xmake/issues/7797
 function get_linkdepfiles(target)
     local depfiles = table.clone(target:objectfiles())
-    local link_shared = target:is_binary() or target:is_shared()
-    if target:is_binary() or target:is_shared() or (target:is_static() and target:policy("build.merge_archive")) then
+    local is_binary_or_shared = target:is_binary() or target:is_shared()
+    if is_binary_or_shared or (target:is_static() and target:policy("build.merge_archive")) then
         for _, dep in ipairs(target:orderdeps()) do
             if dep:is_static() then
                 table.insert(depfiles, dep:targetfile())
-            elseif link_shared and dep:is_shared() then
+            elseif is_binary_or_shared and dep:is_shared() then
                 -- a shared dependency is a link input: its exports decide whether the consumer still resolves
                 table.insert(depfiles, dep:artifactfile("implib") or dep:targetfile())
             end
