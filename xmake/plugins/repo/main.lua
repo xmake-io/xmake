@@ -88,11 +88,25 @@ end
 -- update repositories
 function _update()
 
+    -- get all repositories (local first)
+    local name = option.get("name")
+    local repos = table.join(repository.repositories({global = false}), repository.repositories({global = true}))
+    if name then
+        local selected
+        for _, repo in ipairs(repos) do
+            if repo:name() == name then
+                selected = repo
+                break
+            end
+        end
+        assert(selected, "repository(%s) not found!", name)
+        repos = {selected}
+    end
+
     -- enter environment
     environment.enter()
 
     -- trace
-    local name = option.get("name")
     if name then
         cprintf("updating repository ${bright}%s${clear} .. ", name)
     else
@@ -104,17 +118,6 @@ function _update()
 
     -- create a pull task
     local task = function ()
-
-        -- get all repositories (local first)
-        local repos = table.join(repository.repositories({global = false}), repository.repositories({global = true}))
-        if name then
-            for _, repo in ipairs(repos) do
-                if repo:name() == name then
-                    repos = {repo}
-                    break
-                end
-            end
-        end
 
         -- pull all repositories
         local pulled = {}
