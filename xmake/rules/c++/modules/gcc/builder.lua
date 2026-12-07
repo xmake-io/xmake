@@ -228,12 +228,6 @@ function make_module_job(target, module, opt)
     local bmi = opt and opt.bmi
     local objectfile = opt and opt.objectfile
 
-    -- regenerate module mapper if the mapper file doesn't exist (deleted/moved)
-    -- See https://github.com/xmake-io/xmake/pull/7931
-    if module.deps and (build or not os.isfile(module_mapper)) then
-        _generate_modulemapper_file(target, module)
-    end
-
     if build then
         if not dryrun then
             local objectdir = path.directory(module.objectfile)
@@ -246,6 +240,10 @@ function make_module_job(target, module, opt)
                     os.mkdir(bmidir)
                 end
             end
+        end
+
+        if module.deps then
+            _generate_modulemapper_file(target, module)
         end
 
         local flags = {"-x", "c++"}
@@ -278,15 +276,10 @@ function make_module_buildcmds(target, batchcmds, module, opt)
         target:fileconfig_add(module.sourcefile, {force = {cxxflags = {{module_mapperflag .. module_mapper}}}})
     end
 
+    -- generate and append module mapper file
     local build = should_build(target, module)
     local bmi = opt and opt.bmi
     local objectfile = opt and opt.objectfile
-
-    -- regenerate module mapper if the mapper file doesn't exist (deleted/moved)
-    -- See https://github.com/xmake-io/xmake/pull/7931
-    if module.deps and (build or not os.isfile(module_mapper)) then
-        _generate_modulemapper_file(target, module)
-    end
 
     if build then
         local objectdir = path.directory(module.objectfile)
@@ -294,6 +287,10 @@ function make_module_buildcmds(target, batchcmds, module, opt)
         if module.bmifile then
             local bmidir = path.directory(module.bmifile)
             batchcmds:mkdir(bmidir)
+        end
+
+        if module.deps then
+            _generate_modulemapper_file(target, module)
         end
 
         local flags = {"-x", "c++"}
