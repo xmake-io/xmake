@@ -1730,6 +1730,20 @@ function _instance:_strhash128(str)
     return hash.uuid4(str):replace("-", "", {plain = true}):lower()
 end
 
+-- The iOS device and simulator can both use arm64 with the Xcode toolchain.
+function _instance:_ios_arm64_variant()
+    if self:is_plat("iphoneos") and self:is_arch("arm64") and self:is_library() and
+       not self:is_headeronly() and not self:is_moduleonly() then
+        local toolchains = self:toolchains() or
+            platform.load(self:plat(), self:arch(), {host = self:is_host()}):toolchains()
+        for _, toolchain_inst in ipairs(toolchains) do
+            if toolchain_inst:name() == "xcode" then
+                return toolchain_inst:config("simulator") and "simulator" or "device"
+            end
+        end
+    end
+end
+
 -- get the build hash
 function _instance:buildhash()
     local buildhash = self._BUILDHASH
@@ -1737,9 +1751,15 @@ function _instance:buildhash()
         if not self._BUILDHASH_PREPARED then
             os.raise("package:buildhash() must be called after loading package")
         end
+        local ios_variant = self:_ios_arm64_variant()
         local function _get_buildhash(configs, opt)
             opt = opt or {}
             local str = self:plat() .. self:arch()
+            -- Include both variants in every hash candidate. Old directories without a
+            -- variant may contain either kind of binary and cannot be reused safely.
+            if ios_variant then
+                str = str .. "_appledev=" .. ios_variant
+            end
             local label = self:label()
             if label then
                 str = str .. label
