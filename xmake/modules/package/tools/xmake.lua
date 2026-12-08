@@ -114,6 +114,11 @@ function _get_configs_for_appleos(package, configs, opt)
         table.insert(configs, "--target_minver=" .. target_minver)
     end
     local appledev = get_config("appledev")
+    -- Build for the same Xcode variant used in the package hash, including overrides.
+    local ios_variant = package:_ios_arm64_variant()
+    if ios_variant then
+        appledev = ios_variant == "simulator" and "simulator" or nil
+    end
     if appledev then
         table.insert(configs, "--appledev=" .. appledev)
     end
