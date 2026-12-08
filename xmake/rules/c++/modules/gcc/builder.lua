@@ -136,10 +136,6 @@ end
 -- dependent object files be rebuilt, e.g. after running project generators.
 function _write_mapper_file_if_changed(mapper_path, mapper_content)
     if not os.isfile(mapper_path) or io.readfile(mapper_path, {encoding = "binary"}) ~= mapper_content then
-        local mapperdir = path.directory(mapper_path)
-        if not os.isdir(mapperdir) then
-            os.mkdir(mapperdir)
-        end
         io.writefile(mapper_path, mapper_content, {encoding = "binary"})
     end
 end
