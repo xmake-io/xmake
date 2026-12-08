@@ -829,6 +829,8 @@ function _get_default_flags(package, configs, buildtype, opt)
             cmake_default_flags["CMAKE_C_FLAGS_" .. buildtype] = outdata:match(format("CMAKE_C_FLAGS_%s is (.-)\n", buildtype))
             cmake_default_flags.CMAKE_CXX_FLAGS = outdata:match("CMAKE_CXX_FLAGS is (.-)\n")
             cmake_default_flags["CMAKE_CXX_FLAGS_" .. buildtype] = outdata:match(format("CMAKE_CXX_FLAGS_%s is (.-)\n", buildtype))
+            -- only record newly tracked linker variables when CMake has non-empty defaults (e.g. MSVC /machine:x64),
+            -- avoiding empty -DCMAKE_*_LINKER_FLAGS= arguments that would suppress project-level *_INIT variables
             local exe_ldflags = outdata:match("CMAKE_EXE_LINKER_FLAGS is (.-)\n")
             if exe_ldflags and #exe_ldflags > 0 then
                 cmake_default_flags.CMAKE_EXE_LINKER_FLAGS = exe_ldflags
@@ -887,34 +889,39 @@ function _quote_flags_with_spaces(flags)
     return flags
 end
 
-function _get_envs_for_runtime_flags(package, opt)
-    local buildtype = _get_cmake_buildtype(package)
-    local configs_str = opt and opt._configs_str
-    local envs = {}
-    local function _add_runtime_flags(name, flags, per_config)
-        flags = _quote_flags_with_spaces(flags)
-        if flags and #flags > 0 then
-            -- fall back to per-config flags if the recipe explicitly overrides the base variable
-            if per_config or (configs_str and configs_str:find("-D" .. name .. "=", 1, true)) then
-                name = format("%s_%s", name, buildtype)
-            end
-            envs[name] = table.join(envs[name] or {}, flags)
+-- add runtime flags into envs
+function _add_runtime_flags(envs, name, flags, buildtype, per_config, configs_str)
+    flags = _quote_flags_with_spaces(_translate_paths(flags))
+    if flags and #flags > 0 then
+        -- fall back to per-config flags if the recipe explicitly overrides the base variable
+        if per_config or (configs_str and configs_str:find("-D" .. name .. "=", 1, true)) then
+            name = format("%s_%s", name, buildtype)
         end
+        envs[name] = envs[name] or {}
+        table.join2(envs[name], flags)
     end
-    for _, runtime in ipairs(table.wrap(package:runtimes())) do
+end
+
+-- get envs for runtime flags
+function _get_envs_for_runtime_flags(package, opt)
+    opt = opt or {}
+    local buildtype = _get_cmake_buildtype(package)
+    local configs_str = opt._configs_str
+    local envs = {}
+    for _, runtime in ipairs(package:runtimes()) do
         -- MSVC CRT runtimes are per-config, while C++ STL runtimes (c++_*/stdc++_*) must be in
         -- base CMAKE_*_FLAGS so CMake try_compile()/try_run() source-file probes see them
         local per_config = runtime:startswith("MT") or runtime:startswith("MD")
-        -- keep c++_static linker flags per-config: explicit libc++.a/libc++abi.a archives in
-        -- CMAKE_EXE_LINKER_FLAGS appear before object files and break GNU ld try_compile() probes
+        -- keep c++_static linker flags per-config to avoid regressing GNU ld try_compile() probes,
+        -- since explicit libc++.a/libc++abi.a archives in CMAKE_EXE_LINKER_FLAGS appear before objects
         local per_config_ld = per_config or runtime == "c++_static"
         local runtimes = {runtime}
-        _add_runtime_flags("CMAKE_C_FLAGS",             toolchain_utils.map_compflags_for_package(package, "c", "runtime", runtimes), per_config)
-        _add_runtime_flags("CMAKE_CXX_FLAGS",           toolchain_utils.map_compflags_for_package(package, "cxx", "runtime", runtimes), per_config)
-        _add_runtime_flags("CMAKE_EXE_LINKER_FLAGS",    toolchain_utils.map_linkflags_for_package(package, "binary", {"cxx"}, "runtime", runtimes), per_config_ld)
-        _add_runtime_flags("CMAKE_STATIC_LINKER_FLAGS", toolchain_utils.map_linkflags_for_package(package, "static", {"cxx"}, "runtime", runtimes), per_config_ld)
-        _add_runtime_flags("CMAKE_SHARED_LINKER_FLAGS", toolchain_utils.map_linkflags_for_package(package, "shared", {"cxx"}, "runtime", runtimes), per_config_ld)
-        _add_runtime_flags("CMAKE_MODULE_LINKER_FLAGS", toolchain_utils.map_linkflags_for_package(package, "shared", {"cxx"}, "runtime", runtimes), per_config_ld)
+        _add_runtime_flags(envs, "CMAKE_C_FLAGS",             toolchain_utils.map_compflags_for_package(package, "c", "runtime", runtimes), buildtype, per_config, configs_str)
+        _add_runtime_flags(envs, "CMAKE_CXX_FLAGS",           toolchain_utils.map_compflags_for_package(package, "cxx", "runtime", runtimes), buildtype, per_config, configs_str)
+        _add_runtime_flags(envs, "CMAKE_EXE_LINKER_FLAGS",    toolchain_utils.map_linkflags_for_package(package, "binary", {"cxx"}, "runtime", runtimes), buildtype, per_config_ld, configs_str)
+        _add_runtime_flags(envs, "CMAKE_STATIC_LINKER_FLAGS", toolchain_utils.map_linkflags_for_package(package, "static", {"cxx"}, "runtime", runtimes), buildtype, per_config_ld, configs_str)
+        _add_runtime_flags(envs, "CMAKE_SHARED_LINKER_FLAGS", toolchain_utils.map_linkflags_for_package(package, "shared", {"cxx"}, "runtime", runtimes), buildtype, per_config_ld, configs_str)
+        _add_runtime_flags(envs, "CMAKE_MODULE_LINKER_FLAGS", toolchain_utils.map_linkflags_for_package(package, "shared", {"cxx"}, "runtime", runtimes), buildtype, per_config_ld, configs_str)
     end
     return envs
 end
@@ -952,10 +959,8 @@ function _get_envs_for_flags(package, configs, opt)
 
     -- append runtime flags last so selected runtimes take precedence over platform/package flags
     local runtime_envs = _get_envs_for_runtime_flags(package, opt)
-    if runtime_envs then
-        for name, value in pairs(runtime_envs) do
-            envs[name] = (envs[name] or " ") .. " " .. table.concat(value, " ")
-        end
+    for name, value in pairs(runtime_envs) do
+        envs[name] = (envs[name] or " ") .. " " .. table.concat(value, " ")
     end
     return envs
 end
@@ -1296,7 +1301,13 @@ function _shrink_cmake_arguments(argv, oldir, opt)
         "CMAKE_ASM_FLAGS_DEBUG",
         "CMAKE_EXE_LINKER_FLAGS_DEBUG",
         "CMAKE_SHARED_LINKER_FLAGS_DEBUG",
-        "CMAKE_MODULE_LINKER_FLAGS_DEBUG")
+        "CMAKE_MODULE_LINKER_FLAGS_DEBUG",
+        "CMAKE_C_FLAGS_RELWITHDEBINFO",
+        "CMAKE_CXX_FLAGS_RELWITHDEBINFO",
+        "CMAKE_ASM_FLAGS_RELWITHDEBINFO",
+        "CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO",
+        "CMAKE_SHARED_LINKER_FLAGS_RELWITHDEBINFO",
+        "CMAKE_MODULE_LINKER_FLAGS_RELWITHDEBINFO")
     local shrink = false
     local add_compile_options = false
     local add_link_options = false
@@ -1338,7 +1349,7 @@ function _shrink_cmake_arguments(argv, oldir, opt)
             -- of relying on the fragile multi-layer quoting of passing -D...="..." on the cmake cli.
             -- @see https://github.com/xmake-io/xmake/issues/7663
             if #v > 128 or v:find("\"", 1, true) then
-                local flags = v:replace("\"", "\\\"")
+                local flags = v:replace("\\", "\\\\", {plain = true}):replace("\"", "\\\"", {plain = true})
                 table.insert(cmake_argv, ("set(%s \"%s\")"):format(k, flags))
                 shrink = true
                 return true
