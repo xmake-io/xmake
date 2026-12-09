@@ -183,7 +183,8 @@ function _get_maplines(target, module)
 end
 
 function _get_modulemapper_file(target, module)
-    return path.join(os.tmpdir(), hash.md5(bytes(target:fullname() .. "/" .. module.sourcefile)), path.filename(module.sourcefile) .. ".mapper.txt")
+    local mapper_name = hash.md5(bytes(target:fullname() .. "/" .. module.sourcefile)) .. ".mapper.txt"
+    return path.join(target:autogendir(), "gcc", "module-mapper", mapper_name)
 end
 
 -- generate a module mapper file for build a module
@@ -216,7 +217,7 @@ function make_module_job(target, module, opt)
     local module_mapper
     if module.deps then
         module_mapper = _get_modulemapper_file(target, module)
-        target:fileconfig_add(module.sourcefile, {force = {cxxflags = {module_mapperflag .. module_mapper}}})
+        target:fileconfig_add(module.sourcefile, {force = {cxxflags = {{module_mapperflag .. module_mapper}}}})
     end
 
     local build = should_build(target, module)
@@ -268,7 +269,7 @@ function make_module_buildcmds(target, batchcmds, module, opt)
     local module_mapper
     if module.deps then
         module_mapper = _get_modulemapper_file(target, module)
-        target:fileconfig_add(module.sourcefile, {force = {cxxflags = {module_mapperflag .. module_mapper}}})
+        target:fileconfig_add(module.sourcefile, {force = {cxxflags = {{module_mapperflag .. module_mapper}}}})
     end
 
     -- generate and append module mapper file
