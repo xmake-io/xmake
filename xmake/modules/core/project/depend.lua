@@ -50,17 +50,35 @@ function _get_depfiles_parser(depfiles_format)
     return parser or nil
 end
 
+-- compare the declared input lists before adding compiler-discovered dependencies
+function _is_filelist_changed(files, optfiles)
+    if #files ~= #optfiles then
+        return true
+    end
+    for idx, file in ipairs(files) do
+        if file ~= optfiles[idx] then
+            if _is_show_diagnosis_info() then
+                cprint("${color.warning}[check_build_deps]: file %s != %s at index %d", file, optfiles[idx], idx)
+            end
+            return true
+        end
+    end
+end
+
 -- load dependent info from the given file (.d)
 --
 -- @param dependfile    the depend file path
--- @param opt           the options, e.g. {target = target}
--- @return              the depend info table, or nil if not found
+-- @param opt           the options, e.g. {target = target, files = declared_files}
+-- @return              the depend info table, or nil if not found or the declared files changed
 --
 function load(dependfile, opt)
     if os.isfile(dependfile) then
         -- may be the depend file has been incomplete when if the compilation process is abnormally interrupted
         local dependinfo = try { function() return io.load(dependfile) end }
         if dependinfo then
+            if opt and opt.files and _is_filelist_changed(table.wrap(dependinfo.files), table.wrap(opt.files)) then
+                return
+            end
             -- attempt to load depfiles from the compilers
             local depfiles = dependinfo.depfiles
             if depfiles then
@@ -183,18 +201,7 @@ function is_changed(dependinfo, opt)
 
     -- check whether the dependent files list are changed
     if opt.files then
-        local optfiles = table.wrap(opt.files)
-        if #files ~= #optfiles then
-            return true
-        end
-        for idx, file in ipairs(files) do
-            if file ~= optfiles[idx] then
-                if _is_show_diagnosis_info() then
-                    cprint("${color.warning}[check_build_deps]: file %s != %s at index %d", file, optfiles[idx], idx)
-                end
-                return true
-            end
-        end
+        return _is_filelist_changed(files, table.wrap(opt.files))
     end
 end
 

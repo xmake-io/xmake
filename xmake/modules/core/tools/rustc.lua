@@ -160,14 +160,9 @@ function build(self, sourcefiles, targetkind, targetfile, flags, opt)
             end
         }
     }
-    if depfile then
-        -- rustc emits an empty make rule for each source or included file.
-        for line in io.lines(depfile) do
-            local file = line:match("^(.+):$")
-            if file and not file:startswith("# ") and not file:find(": ", 1, true) then
-                table.insert(opt.dependinfo.files, (file:gsub("\\ ", " ")))
-            end
-        end
+    if depfile and os.isfile(depfile) then
+        opt.dependinfo.depfiles_format = "rustc"
+        opt.dependinfo.depfiles = io.readfile(depfile)
         os.tryrm(depfile)
     end
 end
