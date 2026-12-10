@@ -21,14 +21,16 @@
 -- imports
 import("core.base.hashset")
 import("core.cache.memcache")
+import("core.language.language")
+import("rules.c++.modules.support", {alias = "module_support", rootdir = os.programdir()})
 
 -- Get the moc output for a header or an explicitly selected implementation file.
 function get_mocfile(target, sourcefile)
     local basename = path.basename(sourcefile)
-    local extension = path.extension(sourcefile):lower()
+    local sourcekind = language.extensions()[path.extension(sourcefile):lower()]
     local filename = "moc_" .. basename .. ".cpp"
     -- The implementation includes its own .moc file, see https://github.com/xmake-io/xmake/issues/750
-    if extension == ".cpp" or extension == ".cc" or extension == ".cxx" or extension == ".c++" then
+    if sourcekind == "cxx" and not module_support.has_module_extension(sourcefile) then
         filename = basename .. ".moc"
     end
     -- Retain the source directory structure, see https://github.com/xmake-io/xmake/issues/2343
