@@ -35,3 +35,12 @@ function test_scalar_values_unchanged(t)
     local changed = depend.is_changed(dependinfo, {values = {"moc", 1, true}})
     t:require_not(changed)
 end
+
+function test_declared_and_discovered_files(t)
+    local cachefile = os.tmpfile()
+    depend.save({files = {"main.c"}, depfiles_format = "gcc", depfiles = "main.o: message.h\n"}, cachefile)
+    local info = depend.load(cachefile, {files = {"main.c"}})
+    t:are_equal(info.files, {"main.c", "message.h"})
+    t:require_not(depend.load(cachefile, {files = {"other.c"}}))
+    os.tryrm(cachefile)
+end

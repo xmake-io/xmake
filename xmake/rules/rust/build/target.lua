@@ -61,12 +61,12 @@ function build_sourcefiles(target, sourcebatch, opt)
     local compflags = compinst:compflags({target = target})
 
     -- load dependent info
-    local dependinfo = option.get("rebuild") and {} or (depend.load(dependfile) or {})
+    local depfiles = table.join(table.clone(sourcefiles), _get_target_depfiles(target))
+    local dependinfo = option.get("rebuild") and {} or (depend.load(dependfile, {files = depfiles}) or {})
 
     -- need build this object?
     local depvalues = {compinst:program(), compflags}
-    local depfiles = table.join(table.clone(sourcefiles), _get_target_depfiles(target))
-    if not depend.is_changed(dependinfo, {lastmtime = os.mtime(targetfile), values = depvalues, files = depfiles}) then
+    if not depend.is_changed(dependinfo, {lastmtime = os.mtime(targetfile), values = depvalues}) then
         return
     end
 
@@ -80,12 +80,11 @@ function build_sourcefiles(target, sourcebatch, opt)
     io.flush()
 
     -- compile it
-    dependinfo.files = {}
     assert(compinst:build(sourcefiles, targetfile, {target = target, dependinfo = dependinfo, compflags = compflags}))
 
     -- update files and values to the dependent file
     dependinfo.values = depvalues
-    table.join2(dependinfo.files, depfiles)
+    dependinfo.files = depfiles
     depend.save(dependinfo, dependfile)
 end
 
