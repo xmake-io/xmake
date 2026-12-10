@@ -75,6 +75,8 @@ rule("qt.qmltyperegistrar")
      end)
 
      on_buildcmd_files(function(target, batchcmds, sourcebatch, opt)
+        import("rules.qt.moc.utils", {rootdir = os.programdir(), alias = "moc_utils"})
+
         -- setup qmltyperegistrar arguments
         local moc = target:data("qt.moc")
         local qmltyperegistrar = target:data("qt.qmltyperegistrar")
@@ -88,12 +90,7 @@ rule("qt.qmltyperegistrar")
         local metatype_files = {}
         for _, mocedfile in ipairs(sourcebatch.sourcefiles) do
             target:add("includedirs", path.directory(mocedfile))
-            local basename = path.basename(mocedfile)
-            local filename_moc = "moc_" .. basename .. ".cpp"
-            if mocedfile:endswith(".cpp") then
-                filename_moc = basename .. ".moc"
-            end
-            local sourcefile_moc = target:autogenfile(path.join(path.directory(mocedfile), filename_moc))
+            local sourcefile_moc = moc_utils.get_mocfile(target, mocedfile)
             table.insert(metatype_files, path(sourcefile_moc .. ".json"))
         end
 
