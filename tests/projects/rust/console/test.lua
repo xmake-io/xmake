@@ -30,10 +30,12 @@ target("test")
     write("message.rs", 'pub const VALUE: &str = "one";')
     write("label text.txt", "alpha")
 
-    -- Build for the installed Rust host, including Windows GNU toolchains.
-    local host = os.iorunv(rustc.program, {"-vV"}):match("host: (%S+)")
     local opt = {curdir = workdir}
-    os.execv(os.programfile(), {"f", "-y", "--toolchain=rust", "-a", host}, opt)
+    local configs = {"f", "-y", "--toolchain=rust"}
+    if is_host("windows") and os.iorunv(rustc.program, {"-vV"}):match("host: %S+%-windows%-gnu%s") then
+        table.join2(configs, {"-p", "mingw"})
+    end
+    os.execv(os.programfile(), configs, opt)
     local targetfile = path.join(workdir, "out", is_host("windows") and "test.exe" or "test")
     local function check_output(expected)
         os.execv(os.programfile(), {}, opt)
