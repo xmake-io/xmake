@@ -27,7 +27,7 @@ import("rules.c++.modules.support", {alias = "module_support", rootdir = os.prog
 -- Get the moc output for a header or an explicitly selected implementation file.
 function get_mocfile(target, sourcefile)
     local basename = path.basename(sourcefile)
-    local sourcekind = language.extensions()[path.extension(sourcefile):lower()]
+    local sourcekind = language.sourcekind_of(sourcefile)
     local filename = "moc_" .. basename .. ".cpp"
     -- The implementation includes its own .moc file, see https://github.com/xmake-io/xmake/issues/750
     if sourcekind == "cxx" and not module_support.has_module_extension(sourcefile) then
