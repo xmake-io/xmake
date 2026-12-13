@@ -7,6 +7,8 @@ package("sdkprobe")
         os.cp(path.join(source, "xmake.lua"), ".")
         os.cp(path.join(source, "sdkprobe.c"), ".")
         import("package.tools.xmake").install(package, {})
+        local logfile = path.join(package:scriptdir(), "installs.txt")
+        io.writefile(logfile, (os.isfile(logfile) and io.readfile(logfile) or "") .. "installed\n")
     end)
 package_end()
 

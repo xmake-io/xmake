@@ -14,8 +14,8 @@ function _build(opt, appledev)
 end
 
 function main(t)
-    if not is_host("macosx") or os.subarch() ~= "arm64" then
-        return t:skip("requires an Apple Silicon Mac")
+    if not is_host("macosx") then
+        return t:skip("requires macOS")
     end
     if not _has_sdk("iphonesimulator") or not _has_sdk("iphoneos") then
         return t:skip("requires the iOS simulator and device SDKs")
@@ -43,7 +43,12 @@ function main(t)
             }
             _build(opt, "simulator")
             _build(opt)
+            local installs = io.readfile(path.join(workdir, "installs.txt"))
+            assert(installs == "installed\ninstalled\n", "expected two package installations")
+            _build(opt, "iphone")
+            assert(io.readfile(path.join(workdir, "installs.txt")) == installs, "expected device package cache reuse")
             _build(opt, "simulator")
+            assert(io.readfile(path.join(workdir, "installs.txt")) == installs, "expected simulator package cache reuse")
             local archives = os.files(path.join(installdir, "**", "libsdkprobe.a"))
             assert(#archives == 2, "expected separate simulator and device package archives")
         end,
