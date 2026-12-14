@@ -1450,6 +1450,23 @@ function _instance:toolchains()
     return toolchains or nil
 end
 
+-- Unqualified lookups only forward explicit package toolchain settings.
+-- A named toolchain may also be provided by the default platform.
+function _instance:_get_config_from_toolchains(name, toolchain_name)
+    local toolchains = self:toolchains()
+    if not toolchains and toolchain_name then
+        toolchains = platform.load(self:plat(), self:arch(), {host = self:is_host()}):toolchains()
+    end
+    for _, toolchain_inst in ipairs(toolchains or {}) do
+        if not toolchain_name or toolchain_inst:name() == toolchain_name then
+            local value = toolchain_inst:config(name)
+            if value ~= nil then
+                return value
+            end
+        end
+    end
+end
+
 -- get the program and name of the given tool kind
 function _instance:tool(toolkind)
     if self:toolchains() then
@@ -1737,9 +1754,18 @@ function _instance:buildhash()
         if not self._BUILDHASH_PREPARED then
             os.raise("package:buildhash() must be called after loading package")
         end
+        local platform_key = self:plat() .. self:arch()
+        if self:is_arch("arm64") and self:is_plat("iphoneos", "watchos", "appletvos", "applexros") and
+           self:is_library() and not self:is_headeronly() and not self:is_moduleonly() then
+            -- Keep existing device packages usable. Only simulator builds need a distinct key.
+            local appledev = self:_get_config_from_toolchains("appledev", "xcode") or config.get("appledev")
+            if appledev == "simulator" then
+                platform_key = platform_key .. "_appledev=simulator"
+            end
+        end
         local function _get_buildhash(configs, opt)
             opt = opt or {}
-            local str = self:plat() .. self:arch()
+            local str = platform_key
             local label = self:label()
             if label then
                 str = str .. label

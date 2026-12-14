@@ -28,16 +28,6 @@ import("core.package.repository")
 import("private.action.require.impl.package", {alias = "require_package"})
 import("private.utils.toolchain", {alias = "toolchain_utils"})
 
--- get config from toolchains
-function _get_config_from_toolchains(package, name)
-    for _, toolchain_inst in ipairs(package:toolchains()) do
-        local value = toolchain_inst:config(name)
-        if value ~= nil then
-            return value
-        end
-    end
-end
-
 -- is the toolchain compatible with the host?
 function _is_toolchain_compatible_with_host(package)
     for _, name in ipairs(package:config("toolchains")) do
@@ -92,7 +82,7 @@ function _get_configs_for_windows(package, configs, opt)
     end
 
     if not is_host("windows") then
-        local sdkdir = _get_config_from_toolchains(package, "sdkdir") or get_config("sdk")
+        local sdkdir = package:_get_config_from_toolchains("sdkdir") or get_config("sdk")
         if sdkdir and #sdkdir > 0 then
             table.insert(configs, "--sdk=" .. sdkdir)
         end
@@ -113,7 +103,7 @@ function _get_configs_for_appleos(package, configs, opt)
     if target_minver then
         table.insert(configs, "--target_minver=" .. target_minver)
     end
-    local appledev = get_config("appledev")
+    local appledev = package:_get_config_from_toolchains("appledev", "xcode") or get_config("appledev")
     if appledev then
         table.insert(configs, "--appledev=" .. appledev)
     end
@@ -177,11 +167,11 @@ end
 
 -- get configs for host toolchain
 function _get_configs_for_host_toolchain(package, configs, opt)
-    local bindir = _get_config_from_toolchains(package, "bindir") or get_config("bin")
+    local bindir = package:_get_config_from_toolchains("bindir") or get_config("bin")
     if bindir then
         table.insert(configs, "--bin=" .. bindir)
     end
-    local sdkdir = _get_config_from_toolchains(package, "sdkdir") or get_config("sdk")
+    local sdkdir = package:_get_config_from_toolchains("sdkdir") or get_config("sdk")
     if sdkdir then
         table.insert(configs, "--sdk=" .. sdkdir)
     end
@@ -199,15 +189,15 @@ end
 
 -- get configs for cross
 function _get_configs_for_cross(package, configs, opt)
-    local cross = _get_config_from_toolchains(package, "cross") or get_config("cross")
+    local cross = package:_get_config_from_toolchains("cross") or get_config("cross")
     if cross then
         table.insert(configs, "--cross=" .. cross)
     end
-    local bindir = _get_config_from_toolchains(package, "bindir") or get_config("bin")
+    local bindir = package:_get_config_from_toolchains("bindir") or get_config("bin")
     if bindir then
         table.insert(configs, "--bin=" .. bindir)
     end
-    local sdkdir = _get_config_from_toolchains(package, "sdkdir") or get_config("sdk")
+    local sdkdir = package:_get_config_from_toolchains("sdkdir") or get_config("sdk")
     if sdkdir then
         table.insert(configs, "--sdk=" .. sdkdir)
     end
@@ -252,7 +242,7 @@ function _get_configs(package, configs, opt)
         _get_configs_for_windows(package, configs, opt)
     elseif package:is_plat("android") then
         _get_configs_for_android(package, configs, opt)
-    elseif package:is_plat("iphoneos", "watchos", "appletvos") or
+    elseif package:is_plat("iphoneos", "watchos", "appletvos", "applexros") or
         -- for cross-compilation on macOS, @see https://github.com/xmake-io/xmake/issues/2804
         (package:is_plat("macosx") and (get_config("appledev") or not package:is_arch(os.subarch()))) then
         _get_configs_for_appleos(package, configs, opt)
