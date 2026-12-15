@@ -205,6 +205,18 @@ function _generate_modulemapper_file(target, module)
     return mapper_path
 end
 
+-- attach mapper flags to regular C++ translation units that import modules
+function append_requires_flags(target, built_modules)
+    local module_mapperflag = support.get_modulemapperflag(target)
+    for _, sourcefile in ipairs(built_modules) do
+        local module = mapper.get(target, sourcefile)
+        if module.deps then
+            local module_mapper = _generate_modulemapper_file(target, module)
+            target:fileconfig_add(module.sourcefile, {force = {cxxflags = {{module_mapperflag .. module_mapper}}}})
+        end
+    end
+end
+
 -- build module file for batchjobs / jobgraph
 function make_module_job(target, module, opt)
 
