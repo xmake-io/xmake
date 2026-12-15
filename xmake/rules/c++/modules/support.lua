@@ -235,13 +235,19 @@ function is_stdmodule_file(target, sourcefile)
     return stdmodules_set and stdmodules_set:has(sourcefile) or false
 end
 
--- this target contains module files?
-function contains_modules(target)
+-- this target builds modules itself?
+function has_module_sources(target)
     -- we can not use `"c++.build.modules.builder"`, because it contains sourcekind/cxx.
     local target_with_modules = target:sourcebatches()["c++.build.modules"] and true or false
     if not target_with_modules then
         target_with_modules = target:policy("build.c++.modules")
     end
+    return target_with_modules
+end
+
+-- this target contains module files or depends on a target that does?
+function contains_modules(target)
+    local target_with_modules = has_module_sources(target)
     if not target_with_modules then
         for _, dep in ipairs(target:orderdeps()) do
             local sourcebatches = dep:sourcebatches()

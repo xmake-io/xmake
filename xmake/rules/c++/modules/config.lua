@@ -44,8 +44,21 @@ function main(target)
         -- load compiler support
         support.load(target)
 
-        -- mark this target with modules
-        target:data_set("cxx.has_modules", true)
+        -- A dependency can provide module BMIs without making this target's
+        -- ordinary C++ compilations part of the modules builder jobgraph.
+        local has_module_sources = support.has_module_sources(target)
+        target:data_set("cxx.modules.enabled", true)
+        if has_module_sources then
+            target:data_set("cxx.has_modules", true)
+        else
+            -- Without local module-builder jobs, dependency BMIs must be ready
+            -- before this target's ordinary C++ source batches start.
+            for _, dep in ipairs(target:orderdeps()) do
+                if dep:sourcebatches()["c++.build.modules"] then
+                    dep:set("policy", "build.fence", true)
+                end
+            end
+        end
 
         -- warn about deprecated policies
         if target:policy("build.c++.gcc.modules.cxx11abi") then
@@ -68,12 +81,14 @@ function main(target)
         end
 
         -- if containes modules, enable objectfiles output of c++.build.modules.builder
-        local rule = target:rule("c++.build.modules.builder")
-        rule = rule:clone()
-        if rule then
-            rule:extraconf_set("sourcekinds", "cxx", "objectfiles", true)
-            target:rule_add(rule)
-            target:add("files")
+        if has_module_sources then
+            local rule = target:rule("c++.build.modules.builder")
+            rule = rule:clone()
+            if rule then
+                rule:extraconf_set("sourcekinds", "cxx", "objectfiles", true)
+                target:rule_add(rule)
+                target:add("files")
+            end
         end
 
         -- moduleonly modules are implicitly public
