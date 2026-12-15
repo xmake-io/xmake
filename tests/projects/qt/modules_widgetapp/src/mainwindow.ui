@@ -1,0 +1,11 @@
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="windowTitle">
+   <string>Modules and Qt</string>
+  </property>
+  <widget class="QWidget" name="centralWidget"/>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

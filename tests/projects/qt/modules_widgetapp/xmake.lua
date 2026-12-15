@@ -1,0 +1,15 @@
+add_rules("mode.debug", "mode.release")
+
+target("answer")
+    set_kind("static")
+    set_languages("c++20")
+    add_files("src/answer.cppm", {public = true})
+
+target("modules_widgetapp")
+    add_rules("qt.widgetapp")
+    set_languages("c++20")
+    add_deps("answer")
+    add_files("src/main.cpp")
+    add_files("src/mainwindow.cpp")
+    add_files("src/mainwindow.hpp")
+    add_files("src/mainwindow.ui")
