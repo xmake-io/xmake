@@ -96,6 +96,25 @@ function _register_required_package_base(instance, required_package)
     end
 end
 
+function _register_required_package_modules(instance, required_package)
+    local librarydep_modules
+    for _, dep in ipairs(instance:librarydeps()) do
+        if instance:is_library() then
+            _register_required_package_libs(dep, required_package, true)
+            if not dep:is_private() and dep:installdir() then
+                local fetchinfo = dep:fetch()
+                librarydep_modules = librarydep_modules or {}
+                librarydep_modules[dep:name()] = {
+                    name = dep:name(),
+                    installdir = dep:installdir(),
+                    libraryfiles = fetchinfo and fetchinfo.libfiles and true or false
+                }
+            end
+        end
+    end
+    required_package:set("__librarydep_modules", librarydep_modules)
+end
+
 -- register the required local package
 function _register_required_package(instance, required_package)
 
@@ -111,11 +130,7 @@ function _register_required_package(instance, required_package)
         _register_required_package_base(instance, required_package)
         _register_required_package_libs(instance, required_package)
         _register_required_package_envs(instance, envs)
-        for _, dep in ipairs(instance:librarydeps()) do
-            if instance:is_library() then
-                _register_required_package_libs(dep, required_package, true)
-            end
-        end
+        _register_required_package_modules(instance, required_package)
         for _, dep in ipairs(instance:orderdeps()) do
             if not dep:is_private() then
                 _register_required_package_envs(dep, envs)
@@ -175,4 +190,3 @@ function main(packages)
     localcache.set("references", "packages", table.unique(references))
     localcache.save("references")
 end
-
