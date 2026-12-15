@@ -18,6 +18,9 @@
 -- @file        package.lua
 --
 
+-- imports
+import("core.base.option")
+
 -- concat packages, TODO components
 function _concat_packages(a, b)
     local result = table.copy(a)
@@ -55,6 +58,42 @@ function fetchinfo_set_concat(fetchinfo)
     if fetchinfo and type(fetchinfo) == "table" then
         debug.setmetatable(fetchinfo, {__concat = _concat_packages})
     end
+end
+
+-- parse configs from the package name, e.g.
+-- - boost[iostreams,system,thread,key=value] -> {iostreams = true, system = true, thread = true, key = "value"}
+-- - libplist[shared,debug,codecs=[foo,bar,zoo]] -> {shared = true, debug = true, codecs = {"foo", "bar", "zoo"}}
+--
+-- we need to ignore the 3rd package name, e.g. vcpkg::boost[core], ...
+-- @see https://github.com/xmake-io/xmake/issues/5727#issuecomment-2421040107
+--
+function _parse_package_configs(packagename)
+    local configs
+    local packagename_raw, configs_str = packagename:match("(.-)%[(.*)%]")
+    if packagename_raw and configs_str and not packagename:find("::", 1, true) then
+        configs_str = configs_str:gsub("%[(.*)%]", function (w)
+            return w:replace(",", ":")
+        end)
+        packagename = packagename_raw
+        configs = {}
+        local splitinfo = configs_str:split(",", {plain = true})
+        for _, v in ipairs(splitinfo) do
+            local v = v
+            local parts = v:split("=", {plain = true})
+            local k = parts[1]
+            v = parts[2]
+            if v then
+                if v:find(":", 1, true) then
+                    configs[k] = v:split(":", {plain = true})
+                else
+                    configs[k] = option.boolean(v)
+                end
+            else
+                configs[k] = true
+            end
+        end
+    end
+    return packagename, configs
 end
 
 --
@@ -108,6 +147,10 @@ end
 --   add_requires("boost[iostreams,thread=n] >=1.78.0")
 --   add_requires("libplist[shared,debug,codecs=[foo,bar,zoo]]")
 --
+-- @return packagename, version, reponame, configs, has_version
+--   configs: the inline configs parsed from the package name, e.g. foo[my_option]
+--   has_version: true if the version is explicitly specified, because version defaults to "latest"
+--
 function parse_requirestr(require_str)
 
     -- split package and version info
@@ -128,8 +171,10 @@ function parse_requirestr(require_str)
     -- ^1.1
     --
     local version = "latest"
+    local has_version = false
     if #splitinfo > 1 then
         version = table.concat(table.slice(splitinfo, 2), " ")
+        has_version = true
     end
     assert(version, "require(\"%s\"): unknown version!", require_str)
 
@@ -150,8 +195,12 @@ function parse_requirestr(require_str)
         end
     end
 
+    -- parse configs from the package name, e.g. boost[iostreams,system,thread,key=value]
+    local configs
+    packagename, configs = _parse_package_configs(packagename)
+
     -- check package name
     assert(packagename, "require(\"%s\"): the package name not found!", require_str)
-    return packagename, version, reponame
+    return packagename, version, reponame, configs, has_version
 end
 
