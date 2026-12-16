@@ -15,4 +15,8 @@ function main(t)
     assert(output:find("-ffp-model=fast", 1, true), output)
 
     assert(not output:find("-stdlib=", 1, true), output)
+
+    local outdata, errdata = os.iorunv(os.programfile(), {"build", "-rv", "--files=src/main.cpp", "flags"})
+    output = outdata .. errdata
+    assert(not output:find("[-Wgnu-line-marker]", 1, true), output)
 end
