@@ -2607,8 +2607,9 @@ function _instance:_generate_build_configs(configs, opt)
     if self:config("lto") then
         _merge(self:_generate_lto_configs(sourcekind))
     end
+    local sanitizer_configs
     if self:config("asan") then
-        _merge(self:_generate_sanitizer_configs("address", sourcekind))
+        sanitizer_configs = self:_generate_sanitizer_configs("address", sourcekind)
     end
     -- enable exceptions for msvc and clang-cl by default
     if opt.sourcekind == "cxx" and configs.exceptions == nil and self:has_tool("cxx", "cl", "clang_cl") then
@@ -2631,6 +2632,13 @@ function _instance:_generate_build_configs(configs, opt)
         configs.force = {ldflags = configs.ldflags, shflags = configs.shflags}
         configs.ldflags = nil
         configs.shflags = nil
+    end
+
+    if sanitizer_configs then
+        configs.force = configs.force or {}
+        for name, flags in pairs(sanitizer_configs) do
+            configs.force[name] = table.join(configs.force[name] or {}, flags)
+        end
     end
 
     -- check links for library
