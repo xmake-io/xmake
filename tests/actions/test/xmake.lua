@@ -55,3 +55,14 @@ target("test_timeout")
     set_default(false)
     add_files("src/run_timeout.cpp")
     add_tests("run_timeout", {run_timeout = 1000})
+
+-- run multiple timed-out tests at the same time, the timed-out processes will be
+-- killed concurrently, and it must not break the process poller.
+-- @see https://github.com/xmake-io/xmake/issues/5458
+target("test_timeout_parallel")
+    set_kind("binary")
+    set_default(false)
+    add_files("src/run_timeout.cpp")
+    for i = 1, 4 do
+        add_tests("run_timeout_" .. i, {run_timeout = 1000})
+    end
