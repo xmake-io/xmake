@@ -118,7 +118,7 @@ function toolchain_includedirs(target)
         local gcc, toolname = target:tool("cxx")
         assert(toolname == "gcc" or toolname == "gxx")
         _get_toolchain_includedirs_for_stlheaders(includedirs, gcc)
-        local _, result = try {function () return os.iorunv(gcc, {"-E", "-Wp,-v", "-xc", os.nuldev()}) end}
+        local _, result = try {function () return os.iorunv(gcc, {"-E", "-Wp,-v", "-xc", os.nuldev(true)}) end}
         if result then
             for _, line in ipairs(result:split("\n", {plain = true})) do
                 local line = line:trim()
