@@ -55,6 +55,12 @@ function _find_emsdk(sdkdir)
         return {}
     end
 
+    -- normalize emsdk directory, so emcc is run with the same path as from an emsdk shell
+    sdkdir = path.absolute(sdkdir)
+    if is_host("windows") then
+        sdkdir = sdkdir:gsub("^%a:", string.upper)
+    end
+
     -- find emscripten toolchain directory
     local emscripten
     local subdirs = {}
