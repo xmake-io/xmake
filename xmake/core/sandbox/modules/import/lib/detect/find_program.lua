@@ -199,8 +199,9 @@ function sandbox_lib_detect_find_program._find(name, paths, opt)
 
     -- attempt to find it from regists
     if os.host() == "windows" then
-        local program_name = name:lower()
-        if not program_name:endswith(".exe") then
+        -- keep the original case, some programs (e.g. emcc) record and compare their own path
+        local program_name = name
+        if not program_name:lower():endswith(".exe") then
             program_name = program_name .. ".exe"
         end
         if path.is_absolute(program_name) and os.isfile(program_name) then
@@ -263,8 +264,9 @@ function sandbox_lib_detect_find_program._find(name, paths, opt)
     -- https://github.com/xmake-io/xmake/discussions/6223#discussioncomment-12537122
     --
     if os.host() == "windows" then
-        local program_name = name:lower()
-        if not program_name:endswith(".exe") then
+        -- keep the original case, some programs (e.g. emcc) record and compare their own path
+        local program_name = name
+        if not program_name:lower():endswith(".exe") then
             program_name = program_name .. ".exe"
         end
         local ok, wherepaths = os.iorunv("where.exe", {program_name})
