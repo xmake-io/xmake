@@ -1,5 +1,4 @@
-// main.cpp
-import mod;
+#include "mod.hpp"
 
 int main()
 {

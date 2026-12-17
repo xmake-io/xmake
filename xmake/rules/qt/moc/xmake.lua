@@ -80,6 +80,43 @@ rule("qt.moc")
         local objectfile = target:objectfile(sourcefile_moc)
         table.insert(target:objectfiles(), objectfile)
 
+        -- moc output includes the original header, which may import modules.
+        -- Reuse that header's paired C++ source module mappings for its compile.
+        local function _module_cxxflags(sourcefile_)
+            local fileconfig = target:fileconfig(sourcefile_)
+            local forced_cxxflags = fileconfig and fileconfig.force and fileconfig.force.cxxflags
+            local module_cxxflags = {}
+            for _, flag in ipairs(forced_cxxflags or {}) do
+                local flag_text = type(flag) == "table" and flag[1] or flag
+                if type(flag_text) == "string" and
+                   (flag_text:startswith("-fmodule-file=") or
+                    flag_text:startswith("-fmodule-mapper=") or
+                    flag_text:startswith("/reference") or
+                    flag_text:startswith("/clang:-fmodule-file=") or
+                    (flag_text:startswith("@") and flag_text:endswith(".requiresflags.txt"))) then
+                    table.insert(module_cxxflags, flag)
+                end
+            end
+            return module_cxxflags
+        end
+
+        local paired_sourcefile = path.join(path.directory(sourcefile), path.basename(sourcefile) .. ".cpp")
+        local module_cxxflags = _module_cxxflags(paired_sourcefile)
+        if #module_cxxflags == 0 then
+            -- Headers may be the only place that imports a module. In that case
+            -- there is no mapper on the paired source, so reuse one from another
+            -- scanned translation unit in this target.
+            for _, sourcefile_ in ipairs(target:sourcefiles()) do
+                module_cxxflags = _module_cxxflags(sourcefile_)
+                if #module_cxxflags > 0 then
+                    break
+                end
+            end
+        end
+        if #module_cxxflags > 0 then
+            target:fileconfig_add(sourcefile_moc, {force = {cxxflags = module_cxxflags}})
+        end
+
         -- add commands
         batchcmds:show_progress(opt.progress, "${color.build.object}compiling.qt.moc %s", sourcefile)
 
@@ -141,7 +178,7 @@ rule("qt.moc")
             batchcmds:set_depcache(target:dependfile(sourcefile_moc))
         else
             -- compile c++ source file for moc
-            batchcmds:compile(sourcefile_moc, objectfile)
+            batchcmds:compile(sourcefile_moc, objectfile, {configs = {force = {cxxflags = module_cxxflags}}})
             batchcmds:set_depmtime(os.mtime(objectfile))
             batchcmds:set_depcache(target:dependfile(objectfile))
         end
