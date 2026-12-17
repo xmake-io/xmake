@@ -152,7 +152,7 @@ function _preprocess(program, argv, opt)
     if tool then
         if tool:name() == "gcc" or tool:name() == "gxx" then
             is_gcc = true
-        elseif tool:name():startswith("clang") then
+        elseif tool:name():startswith("clang") or tool:name() == "emcc" or tool:name() == "emxx" then
             is_clang = true
         elseif tool:name() == "circle" then
             return
