@@ -202,7 +202,7 @@ function toolchain_includedirs(target)
             end
         end
         local compinst = target:compiler("cxx")
-        local flags = table.join({"-E", "-Wp,-v", "-xc++", os.nuldev()}, runtime_flag or {})
+        local flags = table.join({"-E", "-Wp,-v", "-xc++", os.nuldev(true)}, runtime_flag or {})
         local _, result = try {function ()
             return os.iorunv(clang, flags, {envs = compinst and compinst:runenvs()})
         end}
