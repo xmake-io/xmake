@@ -245,17 +245,6 @@ function has_module_sources(target)
     return target_with_modules
 end
 
--- Phony and moduleonly dependencies do not provide a linked object library.
--- Their module sources are incorporated into the consumer's module sourcebatch.
-function has_unlinked_module_dependencies(target)
-    for _, dep in ipairs(target:orderdeps()) do
-        if (dep:is_phony() or dep:is_moduleonly()) and dep:sourcebatches()["c++.build.modules"] then
-            return true
-        end
-    end
-    return false
-end
-
 -- this target contains module files or depends on a target that does?
 function contains_modules(target)
     local target_with_modules = has_module_sources(target)

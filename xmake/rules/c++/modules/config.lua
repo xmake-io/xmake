@@ -46,9 +46,7 @@ function main(target)
 
         -- A dependency can provide module BMIs without making this target's
         -- ordinary C++ compilations part of the modules builder jobgraph.
-        local has_module_sources = support.has_module_sources(target)
-        local has_unlinked_module_deps = support.has_unlinked_module_dependencies(target)
-        local build_modules = has_module_sources or has_unlinked_module_deps
+        local build_modules = support.contains_modules(target)
         target:data_set("cxx.modules.enabled", true)
         if build_modules then
             target:data_set("cxx.has_modules", true)
