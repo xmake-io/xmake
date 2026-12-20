@@ -46,15 +46,17 @@ function main(target)
 
         -- A dependency can provide module BMIs without making this target's
         -- ordinary C++ compilations part of the modules builder jobgraph.
-        local build_modules = support.contains_modules(target)
+        local build_modules = support.has_module_sources(target) or
+                              support.has_unlinked_module_dependencies(target) or
+                              target:policy("build.c++.modules.reuse.strict")
         target:data_set("cxx.modules.enabled", true)
         if build_modules then
             target:data_set("cxx.has_modules", true)
         else
-            -- Without local module-builder jobs, dependency BMIs must be ready
-            -- before this target's ordinary C++ source batches start.
+            -- Dependency-only consumers use ordinary C++ batches, so their
+            -- dependency BMIs must be ready before those batches start.
             for _, dep in ipairs(target:orderdeps()) do
-                if not dep:is_phony() and dep:sourcebatches()["c++.build.modules"] then
+                if not dep:is_phony() and not dep:is_moduleonly() and dep:sourcebatches()["c++.build.modules"] then
                     dep:set("policy", "build.fence", true)
                 end
             end
