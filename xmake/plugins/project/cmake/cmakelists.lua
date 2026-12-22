@@ -116,7 +116,8 @@ end
 -- get relative unix path
 function _get_relative_unix_path(filepath, outputdir)
     filepath = _translate_path(filepath, outputdir)
-    filepath = _escape_path(path.translate(filepath))
+    -- os.args() quotes a path with spaces, so we must not escape the spaces here
+    filepath = path.unix(path.translate(filepath))
     return os.args(filepath)
 end
 
@@ -643,9 +644,10 @@ function _add_target_precompiled_header(cmakelists, target, outputdir)
     local precompiled_header = target:get("pcheader") or target:get("pcxxheader")
     if precompiled_header then
         cmakelists:print("target_precompile_headers(%s PRIVATE", target:name())
-        cmakelists:print("    $<$<COMPILE_LANGUAGE:%s>:${CMAKE_CURRENT_SOURCE_DIR}/%s>",
+        -- quote the whole generator expression, not only the path inside it
+        cmakelists:print("    %s", os.args(format("$<$<COMPILE_LANGUAGE:%s>:${CMAKE_CURRENT_SOURCE_DIR}/%s>",
             target:get("pcxxheader") and "CXX" or "C",
-            _get_relative_unix_path(precompiled_header, outputdir))
+            path.unix(_translate_path(precompiled_header, outputdir)))))
         cmakelists:print(")")
     end
 end
