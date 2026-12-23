@@ -1,3 +1,4 @@
+import("core.language.language")
 import("rules.qt.moc.utils", {rootdir = os.programdir()})
 
 function _with_temp_project(callback)
@@ -75,6 +76,7 @@ function _write_files(files)
 end
 
 function test_moc_output_names(t)
+    language.load("c++")
     local target = {autogenfile = function (_, filepath) return filepath end}
     for _, extension in ipairs({".cpp", ".cc", ".cxx", ".c++"}) do
         t:are_equal(utils.get_mocfile(target, "src/worker" .. extension), path.join("src", "worker.moc"))
