@@ -62,11 +62,14 @@ function build_sourcefiles(target, sourcebatch, opt)
 
     -- load dependent info
     local depfiles = table.join(table.clone(sourcefiles), _get_target_depfiles(target))
-    local dependinfo = option.get("rebuild") and {} or (depend.load(dependfile, {files = depfiles}) or {})
+    local dependinfo = option.get("rebuild") and {} or (depend.load(dependfile) or {})
 
     -- need build this object?
     local depvalues = {compinst:program(), compflags}
-    if not depend.is_changed(dependinfo, {lastmtime = os.mtime(targetfile), values = depvalues}) then
+    local lastmtime = os.mtime(targetfile)
+    -- Check the declared inputs separately from the files discovered by rustc.
+    if not depend.is_changed({files = dependinfo.inputs}, {lastmtime = lastmtime, files = depfiles})
+       and not depend.is_changed(dependinfo, {lastmtime = lastmtime, values = depvalues}) then
         return
     end
 
@@ -80,11 +83,9 @@ function build_sourcefiles(target, sourcebatch, opt)
     io.flush()
 
     -- compile it
+    dependinfo = {inputs = depfiles, values = depvalues}
     assert(compinst:build(sourcefiles, targetfile, {target = target, dependinfo = dependinfo, compflags = compflags}))
 
-    -- update files and values to the dependent file
-    dependinfo.values = depvalues
-    dependinfo.files = depfiles
     depend.save(dependinfo, dependfile)
 end
 
