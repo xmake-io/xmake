@@ -41,7 +41,7 @@ jobs:
 
       - name: Artifact
         run: |
-          brew install gnu-tar
+          brew list gnu-tar >/dev/null 2>&1 || brew install gnu-tar
           cd core
           xmake pack -y --autobuild=n --basename=xmake -o ../artifacts xmakesrc
           xmake f --embed=y -c
