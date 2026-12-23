@@ -10,7 +10,7 @@ target("foo")
 target("foo2")
     set_kind("shared")
     add_files("src/foo.c")
-    add_files("src/foo.export.txt")
+    add_files("src/*.export.txt")
     add_rules("utils.symbols.export_list")
 
 target("test")
@@ -18,4 +18,8 @@ target("test")
     add_deps("foo")
     add_files("src/main.c")
 
+target("test2")
+    set_kind("binary")
+    add_deps("foo2")
+    add_files("src/main.c")
 

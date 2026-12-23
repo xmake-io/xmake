@@ -43,14 +43,14 @@ rule("utils.symbols.export_list")
         local exportkind
         local exportsymbols = target:extraconf("rules", "utils.symbols.export_list", "symbols")
         if not exportsymbols then
+            exportsymbols = {}
             local sourcebatch = target:sourcebatches()["utils.symbols.export_list"]
             if sourcebatch then
                 for _, sourcefile in ipairs(sourcebatch.sourcefiles) do
                     local list = io.readfile(sourcefile)
                     if list then
-                        exportsymbols = list:split("\n")
+                        table.join2(exportsymbols, list:split("\n"))
                     end
-                    break
                 end
             end
         end
