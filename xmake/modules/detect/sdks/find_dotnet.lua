@@ -191,7 +191,6 @@ function main(sdkdir, opt)
     end
 
     -- save to cache
-    cacheinfo.dotnet = dotnet or false
-    detectcache:set(key, cacheinfo)
+    detectcache:set2(key, "dotnet", dotnet or false)
     return dotnet
 end

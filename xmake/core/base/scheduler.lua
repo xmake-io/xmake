@@ -877,6 +877,12 @@ function scheduler:co_running()
     end
 end
 
+-- Was the current worker interrupted while waiting for a process?
+function scheduler:co_is_aborted()
+    local running = self:co_running()
+    return running and running:data("runjobs.aborted") or false
+end
+
 -- get all coroutine tasks
 --
 -- @return       the tasks table

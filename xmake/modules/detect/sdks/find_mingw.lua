@@ -168,7 +168,6 @@ function main(sdkdir, opt)
     end
 
     -- save to cache
-    cacheinfo.mingw = mingw or false
-    detectcache:set(key, cacheinfo)
+    detectcache:set2(key, "mingw", mingw or false)
     return mingw
 end

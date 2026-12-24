@@ -157,7 +157,6 @@ function main(sdkdir, opt)
     local xcode = _find_xcode(sdkdir or config.get("xcode") or global.get("xcode"), opt)
 
     -- save to cache
-    cacheinfo.xcode = xcode or false
-    detectcache:set(key, cacheinfo)
+    detectcache:set2(key, "xcode", xcode or false)
     return xcode
 end

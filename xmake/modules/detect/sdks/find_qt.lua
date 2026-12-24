@@ -387,11 +387,10 @@ function main(sdkdir, opt)
     end
 
     -- save to cache
-    cacheinfo.qt = qt or false
     if sdkdir then
-        detectcache:set2(key, sdkdir, cacheinfo)
+        detectcache:set3(key, sdkdir, "qt", qt or false)
     else
-        detectcache:set(key, cacheinfo)
+        detectcache:set2(key, "qt", qt or false)
     end
     return qt
 end

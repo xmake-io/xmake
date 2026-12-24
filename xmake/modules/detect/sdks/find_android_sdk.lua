@@ -125,7 +125,6 @@ function main(sdkdir, opt)
     end
 
     -- save to cache
-    cacheinfo.sdk = sdk or false
-    detectcache:set(key, cacheinfo)
+    detectcache:set2(key, "sdk", sdk or false)
     return sdk
 end

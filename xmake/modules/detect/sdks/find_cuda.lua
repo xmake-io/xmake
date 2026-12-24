@@ -197,7 +197,6 @@ function main(sdkdir, opt)
     end
 
     -- save to cache
-    cacheinfo.cuda = cuda or false
-    detectcache:set(key, cacheinfo)
+    detectcache:set2(key, "cuda", cuda or false)
     return cuda
 end

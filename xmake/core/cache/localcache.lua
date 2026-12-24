@@ -28,6 +28,7 @@ local io      = require("base/io")
 local os      = require("base/os")
 local path    = require("base/path")
 local config  = require("project/config")
+local scheduler = require("base/scheduler")
 
 -- new an instance
 function _instance.new(name)
@@ -92,11 +93,17 @@ end
 
 -- set cache value in level/1
 function _instance:set(key, value)
+    if self._NAME == "detect" and scheduler:co_is_aborted() then
+        return
+    end
     self._DATA[key] = value
 end
 
 -- set cache value in level/2
 function _instance:set2(key1, key2, value2)
+    if self._NAME == "detect" and scheduler:co_is_aborted() then
+        return
+    end
     local value1 = self:get(key1)
     if value1 == nil then
         value1 = {}
@@ -107,6 +114,9 @@ end
 
 -- set cache value in level/3
 function _instance:set3(key1, key2, key3, value3)
+    if self._NAME == "detect" and scheduler:co_is_aborted() then
+        return
+    end
     local value2 = self:get2(key1, key2)
     if value2 == nil then
         value2 = {}

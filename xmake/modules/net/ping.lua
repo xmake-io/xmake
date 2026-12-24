@@ -135,16 +135,13 @@ function main(hosts, opt)
                 timeval = _ping(ping, host)
                 results[host] = timeval
                 if cacheinfo then
-                    cacheinfo[host] = timeval
+                    detectcache:set2("net.ping", host, timeval)
                 end
                 vprint("pinging the host(%s) ... %d ms", host, math.floor(timeval))
             end
         end
     end, {total = #hosts})
 
-    if cacheinfo then
-        detectcache:set("net.ping", cacheinfo)
-    end
     return results
 end
 

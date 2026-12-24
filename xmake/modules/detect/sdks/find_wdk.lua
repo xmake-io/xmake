@@ -180,7 +180,6 @@ function main(sdkdir, opt)
     end
 
     -- save to cache
-    cacheinfo.wdk = wdk or false
-    detectcache:set(key, cacheinfo)
+    detectcache:set2(key, "wdk", wdk or false)
     return wdk
 end

@@ -109,7 +109,6 @@ function main(sdkdir, opt)
     end
 
     -- save to cache
-    cacheinfo.hdk = hdk or false
-    detectcache:set(key, cacheinfo)
+    detectcache:set2(key, "hdk", hdk or false)
     return hdk
 end

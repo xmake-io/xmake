@@ -321,7 +321,6 @@ function main(sdkdir, opt)
     end
 
     -- save to cache
-    cacheinfo.ndk = ndk or false
-    detectcache:set(key, cacheinfo)
+    detectcache:set2(key, "ndk", ndk or false)
     return ndk
 end
