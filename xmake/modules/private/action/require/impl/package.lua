@@ -56,7 +56,7 @@ function _load_require(require_str, requires_extra, opt)
     opt = opt or {}
 
     -- parse require
-    local packagename, version, reponame = package_utils.parse_requirestr(require_str)
+    local packagename, version, reponame, packageconfigs = package_utils.parse_requirestr(require_str)
 
     -- get require extra
     local require_extra = {}
@@ -64,36 +64,13 @@ function _load_require(require_str, requires_extra, opt)
         require_extra = requires_extra[require_str] or {}
     end
 
-    -- parse configs from package name, and we need to ignore 3rd package name, e.g. vcpkg::boost[core], ...
-    -- @see https://github.com/xmake-io/xmake/issues/5727#issuecomment-2421040107
-    --
-    -- e.g.
-    --   add_requires("boost[iostreams,system,thread,key=value] >=1.78.0")
-    --   add_requires("libplist[shared,debug,codecs=[foo,bar,zoo]]")
-    --
-    local packagename_raw, configs_str = packagename:match("(.-)%[(.*)%]")
-    if packagename_raw and configs_str and not packagename:find("::", 1, true) then
-        configs_str = configs_str:gsub("%[(.*)%]", function (w)
-            return w:replace(",", ":")
-        end)
-        packagename = packagename_raw
-        local splitinfo = configs_str:split(",", {plain = true})
-        for _, v in ipairs(splitinfo) do
-            local v = v
-            local parts = v:split("=", {plain = true})
-            local k = parts[1]
-            v = parts[2]
-            require_extra.configs = require_extra.configs or {}
-            local configs = require_extra.configs
-            if v then
-                if v:find(":", 1 ,true) then
-                    configs[k] = v:split(":", {plain = true})
-                else
-                    configs[k] = option.boolean(v)
-                end
-            else
-                configs[k] = true
-            end
+    -- merge configs from the inline package name, e.g. boost[iostreams,system,thread,key=value]
+    -- and the inline configs have a higher priority than the extra configs of add_requires()
+    if packageconfigs then
+        require_extra.configs = require_extra.configs or {}
+        local configs = require_extra.configs
+        for k, v in pairs(packageconfigs) do
+            configs[k] = v
         end
     end
 
