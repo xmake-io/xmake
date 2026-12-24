@@ -320,6 +320,10 @@ function scheduler:_poller_events_cb(obj, events)
     -- is process/fwatcher object?
     if obj:otype() == poller.OT_PROC or obj:otype() == poller.OT_FWATCHER then
 
+        -- the poller has delivered its event, the process has been reaped and it
+        -- is not in the poller any more, so we need to insert it again next time
+        pollerdata.inserted = nil
+
         -- resume coroutine and return the process exit status/fwatcher event
         pollerdata.object_event = events
 
@@ -1048,9 +1052,20 @@ function scheduler:poller_waitproc(obj, timeout)
     end
 
     -- insert poller object to poller for waiting process
-    local ok, errors = poller:insert(obj, 0, self._poller_events_cb)
-    if not ok then
-        return -1, errors
+    --
+    -- the process is still in the poller if we have waited it with timeout and
+    -- it timed out, because its exit status must be kept for the next wait.
+    --
+    -- so we cannot insert it again, otherwise the process will be waited twice
+    -- by the process poller, and then the closed handle of the finished process
+    -- will make WaitForMultipleObjects() fail on windows and break the poller.
+    -- @see https://github.com/xmake-io/xmake/issues/5458
+    if not pollerdata.inserted then
+        local ok, errors = poller:insert(obj, 0, self._poller_events_cb)
+        if not ok then
+            return -1, errors
+        end
+        pollerdata.inserted = true
     end
 
     -- register timeout task to timer
