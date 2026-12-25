@@ -87,10 +87,24 @@ end
 
 
 
+-- Keep emcc's companion files next to the launcher in both command lists.
+function _get_target_installfiles(package, target)
+    local srcfiles, dstfiles = target:installfiles(_get_target_installdir(package, target))
+    if target:is_plat("wasm") then
+        local bindir = _get_target_bindir(package, target)
+        for idx, srcfile in ipairs(srcfiles) do
+            if target:extraconf("installfiles", srcfile, "_wasm_sidecar") then
+                dstfiles[idx] = path.join(bindir, path.filename(dstfiles[idx]))
+            end
+        end
+    end
+    return srcfiles, dstfiles
+end
+
 -- install target files
 function install_target_files(target, batchcmds_, opt)
     local package = opt.package
-    local srcfiles, dstfiles = target:installfiles(_get_target_installdir(package, target))
+    local srcfiles, dstfiles = _get_target_installfiles(package, target)
     if srcfiles and dstfiles then
         for idx, srcfile in ipairs(srcfiles) do
             batchcmds_:cp(srcfile, dstfiles[idx], {symlink = true})
@@ -144,7 +158,7 @@ end
 -- uninstall target files
 function _uninstall_target_files(target, batchcmds_, opt)
     local package = opt.package
-    local _, dstfiles = target:installfiles(_get_target_installdir(package, target))
+    local _, dstfiles = _get_target_installfiles(package, target)
     for _, dstfile in ipairs(dstfiles) do
         batchcmds_:rm(dstfile, {emptydirs = true})
     end
