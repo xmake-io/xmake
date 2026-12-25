@@ -8,6 +8,7 @@ function main()
     local pkg = packages.load_packages({"hostlibrary"}, {
         requires_extra = {hostlibrary = {host = true, system = false}}
     })[1]
-    assert(pkg:is_host() and pkg:is_plat("windows"))
-    assert(pkg:data("loaded_runtime") == "MD", "unexpected host runtime: " .. tostring(pkg:data("loaded_runtime")))
+    assert(pkg:is_host() and pkg:is_plat(os.subhost()))
+    local expected = os.is_subhost("windows") and "MD" or nil
+    assert(pkg:data("loaded_runtime") == expected, "unexpected host runtime: " .. tostring(pkg:data("loaded_runtime")))
 end
