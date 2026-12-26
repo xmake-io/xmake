@@ -66,10 +66,7 @@ function build_sourcefiles(target, sourcebatch, opt)
 
     -- need build this object?
     local depvalues = {compinst:program(), compflags}
-    local lastmtime = os.mtime(targetfile)
-    -- Check the declared inputs separately from the files discovered by rustc.
-    if not depend.is_changed({files = dependinfo.inputs}, {lastmtime = lastmtime, files = depfiles})
-       and not depend.is_changed(dependinfo, {lastmtime = lastmtime, values = depvalues}) then
+    if not depend.is_changed(dependinfo, {lastmtime = os.mtime(targetfile), values = depvalues}) then
         return
     end
 
@@ -83,7 +80,7 @@ function build_sourcefiles(target, sourcebatch, opt)
     io.flush()
 
     -- compile it
-    dependinfo = {inputs = depfiles, values = depvalues}
+    dependinfo = {files = depfiles, values = depvalues}
     assert(compinst:build(sourcefiles, targetfile, {target = target, dependinfo = dependinfo, compflags = compflags}))
 
     depend.save(dependinfo, dependfile)
