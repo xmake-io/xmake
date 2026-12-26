@@ -131,6 +131,45 @@ function test_compile_commands(t)
     os.tryrm(tempdir)
 end
 
+function test_ninja_path_with_spaces(t)
+    local ninja = find_tool("ninja")
+    if not ninja then
+        return t:skip("ninja not found")
+    end
+    local tempdir = os.tmpfile()
+    os.mkdir(tempdir)
+    os.cd(tempdir)
+
+    -- create project
+    io.writefile("xmake.lua", [[
+target("test")
+    set_kind("binary")
+    add_files("my src/main.c")
+    add_includedirs("my include")
+]])
+    io.writefile("my include/test.h", "#define TEST_EXIT_CODE 0\n")
+    io.writefile("my src/main.c", [[
+#include "test.h"
+int main(int argc, char** argv) {
+    return TEST_EXIT_CODE;
+}
+]])
+
+    -- generate build.ninja and build it
+    os.vrunv("xmake", {"project", "-k", "ninja"})
+    local envs
+    if is_subhost("windows") then
+        local msvc = toolchain.load("msvc", {plat = "windows", arch = os.arch()})
+        assert(msvc:check(), "msvc not found")
+        envs = msvc:runenvs()
+    end
+    os.vrunv(ninja.program, {}, {envs = envs})
+
+    -- clean up
+    os.cd(os.scriptdir())
+    os.tryrm(tempdir)
+end
+
 function test_cmake(t)
     local cmake = find_tool("cmake")
     if not cmake then
