@@ -92,3 +92,14 @@ function test_pure_json_encode(t)
     }, "\n")
     t:are_equal(json_pure_encode({name = "xmake", targets = {"foo", "bar"}}, {pretty = true, indent = 4}), pretty_expected)
 end
+
+function test_json_control_bytes(t)
+    local description = "\27[31mfoo\27[0m"
+    t:are_equal(json_encode({description = description}, {pretty = true}),
+                '{\n    "description": "\\u001b[31mfoo\\u001b[0m"\n}')
+    local key = "a\0b"
+    local value = "\1\31\b\f\n\r\t"
+    local encoded = json_pure_encode({[key] = value})
+    t:are_equal(encoded, '{"a\\u0000b":"\\u0001\\u001f\\b\\f\\n\\r\\t"}')
+    t:are_equal(json_pure_decode(encoded)[key], value)
+end
