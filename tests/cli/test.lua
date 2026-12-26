@@ -31,6 +31,26 @@ function test_long(t)
     t:are_equal(parsed[3].value, "=2")
 end
 
+function test_long_namespace(t)
+    local parsed = cli.parsev({"--ns::flag", "--ns::opt:value=part::tail", "--ns::inner::opt:=2", "--ns::key=a:b"})
+    t:are_equal(#parsed, 4)
+    t:are_equal(parsed[1].type, "flag")
+    t:are_equal(parsed[1].key, "ns::flag")
+    t:are_equal(parsed[2].type, "option")
+    t:are_equal(parsed[2].key, "ns::opt")
+    t:are_equal(parsed[2].value, "value=part::tail")
+    t:are_equal(parsed[3].key, "ns::inner::opt")
+    t:are_equal(parsed[3].value, "=2")
+    t:are_equal(parsed[4].key, "ns::key")
+    t:are_equal(parsed[4].value, "a:b")
+end
+
+function test_long_namespace_config(t)
+    import("core.base.option")
+    local options = option.parse({"--ns1::ns2::opt2:n"}, {{nil, "ns1::ns2::opt2", "kv", true}})
+    t:are_equal(options["ns1::ns2::opt2"], false)
+end
+
 function test_raw(t)
     local parsed = cli.parse([[--long-flag -- --long-option="1 3" --long-option:=2 args -rx]])
     t:are_equal(#parsed, 6)
