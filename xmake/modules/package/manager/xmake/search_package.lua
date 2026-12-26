@@ -30,8 +30,22 @@ function _search_package(packages, name, opt)
         local version
         local versions = packagedata.versions
         if versions then
-            versions = table.copy(versions)
-            table.sort(versions, function (a, b) return semver.compare(a, b) > 0 end)
+            if #versions > 1 then
+                -- Package suggestions also scan repositories with non-semver tags.
+                local valid = {}
+                for _, ver in ipairs(versions) do
+                    valid[ver] = semver.is_valid(ver)
+                end
+                versions = table.copy(versions)
+                table.sort(versions, function (a, b)
+                    if valid[a] ~= valid[b] then
+                        return valid[a]
+                    elseif valid[a] then
+                        return semver.compare(a, b) > 0
+                    end
+                    return a > b
+                end)
+            end
             if opt.require_version then
                 for _, ver in ipairs(versions) do
                     if semver.satisfies(ver, opt.require_version) then
