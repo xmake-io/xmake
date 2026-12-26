@@ -508,12 +508,15 @@ function _consume_jobs_loop(state, run_in_remote)
                         state.abort_errors = errors
                     end
 
-                    -- kill all waited objects in this group
-                    local waitobjs = scheduler.co_group_waitobjs(state.group_name)
-                    if waitobjs:size() > 0 then
-                        for _, obj in waitobjs:keys() do
-                            -- TODO, kill pipe is not supported now
-                            if obj.kill then
+                    -- A killed probe can resume as a normal failed check. Mark its
+                    -- worker before killing the process so it cannot cache the result.
+                    local killed = {}
+                    for _, co in ipairs(scheduler.co_group(state.group_name) or {}) do
+                        local obj = not co:is_dead() and co:waitobj()
+                        if obj and obj.kill then
+                            co:data_set("runjobs.aborted", true)
+                            if not killed[obj] then
+                                killed[obj] = true
                                 obj:kill()
                             end
                         end

@@ -147,9 +147,12 @@ function main(name, flags, opt)
         end
     end
 
-    -- save result to cache
-    cacheinfo[key] = result
-    detectcache:set("lib.detect.has_flags", cacheinfo)
+    -- A killed probe is not a negative result.
+    local co = scheduler.co_running()
+    if not (co and co:data("runjobs.aborted")) then
+        cacheinfo[key] = result
+        detectcache:set("lib.detect.has_flags", cacheinfo)
+    end
     scheduler.co_unlock(key)
     return result
 end
