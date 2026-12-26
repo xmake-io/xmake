@@ -351,7 +351,11 @@ end
 function _instance:patches()
     local patches = self._PATCHES
     if patches == nil then
-        local patchinfos = self:get("patches")
+        local patchinfos = self._INFO:get("patches")
+        local scriptdir
+        if patchinfos == nil and self:is_default() and self:package() then
+            patchinfos, scriptdir = self:package():_patchinfos()
+        end
         if patchinfos then
             local version_str = self:version_str()
             local patchinfo = patchinfos[version_str]
@@ -360,7 +364,7 @@ function _instance:patches()
                 patchinfo = table.wrap(patchinfo)
                 for idx = 1, #patchinfo, 2 do
                     local extra = self:extraconf("patches." .. version_str, patchinfo[idx])
-                    table.insert(patches , {url = patchinfo[idx], sha256 = patchinfo[idx + 1], extra = extra})
+                    table.insert(patches, {url = patchinfo[idx], sha256 = patchinfo[idx + 1], extra = extra, scriptdir = scriptdir})
                 end
             else
                 -- match semver, e.g add_patches(">=1.0.0", url, sha256)
@@ -371,7 +375,7 @@ function _instance:patches()
                         patchinfo = table.wrap(patchinfo)
                         for idx = 1, #patchinfo, 2 do
                             local extra = self:extraconf("patches." .. range, patchinfo[idx])
-                            table.insert(patches , {url = patchinfo[idx], sha256 = patchinfo[idx + 1], extra = extra})
+                            table.insert(patches, {url = patchinfo[idx], sha256 = patchinfo[idx + 1], extra = extra, scriptdir = scriptdir})
                         end
                     end
                 end

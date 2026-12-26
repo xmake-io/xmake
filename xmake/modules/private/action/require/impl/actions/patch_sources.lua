@@ -87,13 +87,7 @@ function _patch(package, patchinfo)
             if os.isfile(patch_url) then
                 os.cp(patch_url, patch_file)
             else
-                -- Inherited patches share the declaring package's table, even through multiple bases.
-                local owner = package
-                local patchinfos = package:current_scheme():get("patches")
-                while owner:base() and owner:base():get("patches") == patchinfos do
-                    owner = owner:base()
-                end
-                local scriptdir = owner:scriptdir()
+                local scriptdir = patchinfo.scriptdir or package:scriptdir()
                 if scriptdir and os.isfile(path.join(scriptdir, patch_url)) then
                     os.cp(path.join(scriptdir, patch_url), patch_file)
                 else
