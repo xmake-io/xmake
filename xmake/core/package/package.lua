@@ -2283,6 +2283,15 @@ function _instance:fetch_librarydeps()
     return fetchinfo
 end
 
+-- get the patch definitions and the directory of the package that declared them
+function _instance:_patchinfos()
+    local patchinfos = self._INFO:get("patches")
+    if patchinfos == nil and self:base() then
+        return self:base():_patchinfos()
+    end
+    return patchinfos, self:scriptdir()
+end
+
 -- get the patches of the current version
 --
 -- @code
