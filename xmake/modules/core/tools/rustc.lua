@@ -123,10 +123,48 @@ function buildargv(self, sourcefiles, targetkind, targetfile, flags)
     return self:program(), table.join(flags, flags_extra, "-o", targetfile, sourcefiles)
 end
 
+-- Keep explicit --emit requests in control of their own output kinds and names.
+function _depfile(flags)
+    for _, flag in ipairs(flags) do
+        if flag == "--emit" or flag:startswith("--emit=") then
+            return
+        end
+    end
+    -- rustc treats commas in --emit as output separators.
+    local depfile = path.relative(project.tmpfile())
+    if depfile:find(",", 1, true) then
+        depfile = os.tmpfile()
+    end
+    if not depfile:find(",", 1, true) then
+        return depfile
+    end
+end
+
 -- build the target file
-function build(self, sourcefiles, targetkind, targetfile, flags)
+function build(self, sourcefiles, targetkind, targetfile, flags, opt)
     os.mkdir(path.directory(targetfile))
-    os.runv(buildargv(self, sourcefiles, targetkind, targetfile, flags))
+    local depfile = opt and opt.dependinfo and _depfile(flags)
+    if depfile then
+        flags = table.join(flags, "--emit=link,dep-info=" .. depfile)
+    end
+    try {
+        function ()
+            os.runv(buildargv(self, sourcefiles, targetkind, targetfile, flags))
+        end,
+        catch {
+            function (errors)
+                if depfile then
+                    os.tryrm(depfile)
+                end
+                raise(errors)
+            end
+        }
+    }
+    if depfile and os.isfile(depfile) then
+        opt.dependinfo.depfiles_format = "rustc"
+        opt.dependinfo.depfiles = io.readfile(depfile)
+        os.tryrm(depfile)
+    end
 end
 
 -- make the compile arguments list
