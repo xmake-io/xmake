@@ -1,3 +1,4 @@
+import("core.language.language")
 import("rules.qt.moc.utils", {rootdir = os.programdir()})
 
 function _with_temp_project(callback)
@@ -72,6 +73,16 @@ function _write_files(files)
         os.mkdir(path.directory(filepath))
         io.writefile(filepath, content)
     end
+end
+
+function test_moc_output_names(t)
+    language.load("c++")
+    local target = {autogenfile = function (_, filepath) return filepath end}
+    for _, extension in ipairs({".cpp", ".cc", ".cxx", ".c++"}) do
+        t:are_equal(utils.get_mocfile(target, "src/worker" .. extension), path.join("src", "worker.moc"))
+    end
+    t:are_equal(utils.get_mocfile(target, "src/worker.hpp"), path.join("src", "moc_worker.cpp"))
+    t:are_equal(utils.get_mocfile(target, "src/worker.ixx"), path.join("src", "moc_worker.cpp"))
 end
 
 function test_transitive_indirect_includes(t)
