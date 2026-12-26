@@ -88,6 +88,7 @@ function main(sdkdir, opt)
     end
 
     -- save to cache
-    detectcache:set2(key, "iarsdk", iarsdk or false)
+    cacheinfo.iarsdk = iarsdk or false
+    detectcache:set(key, cacheinfo)
     return iarsdk
 end

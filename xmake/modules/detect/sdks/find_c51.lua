@@ -115,6 +115,7 @@ function main(sdkdir, opt)
     end
 
     -- save to cache
-    detectcache:set2(key, "c51", c51 or false)
+    cacheinfo.c51 = c51 or false
+    detectcache:set(key, cacheinfo)
     return c51
 end

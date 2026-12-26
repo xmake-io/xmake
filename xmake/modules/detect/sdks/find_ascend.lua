@@ -121,6 +121,7 @@ function main(sdkdir, opt)
     end
 
     -- save to cache
-    detectcache:set2(key, "ascend", ascend or false)
+    cacheinfo.ascend = ascend or false
+    detectcache:set(key, cacheinfo)
     return ascend
 end

@@ -153,6 +153,7 @@ function main(sdkdir, opt)
     end
 
     -- save to cache
-    detectcache:set2(key, "dia_sdk", dia_sdk or false)
+    cacheinfo.dia_sdk = dia_sdk or false
+    detectcache:set(key, cacheinfo)
     return dia_sdk
 end

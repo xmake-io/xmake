@@ -30,7 +30,6 @@ local table          = require("base/table")
 local global         = require("base/global")
 local option         = require("base/option")
 local hashset        = require("base/hashset")
-local scheduler      = require("base/scheduler")
 local scopeinfo      = require("base/scopeinfo")
 local interpreter    = require("base/interpreter")
 local is_cross       = require("base/private/is_cross")
@@ -341,9 +340,7 @@ end
 -- @param data  the config value
 --
 function _instance:config_set(name, data)
-    if not scheduler:co_is_aborted() then
-        self._CONFIGS[name] = data
-    end
+    self._CONFIGS[name] = data
 end
 
 -- save user config (deprecated)

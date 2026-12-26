@@ -107,8 +107,11 @@ function sandbox_lib_detect_find_programver.main(program, opt)
         end
     end
 
-    -- save result
-    detectcache:set2(cachekey, program, result and result or false)
+    -- A killed probe is not a negative result.
+    local co = scheduler.co_running()
+    if not (co and co:data("runjobs.aborted")) then
+        detectcache:set2(cachekey, program, result and result or false)
+    end
     scheduler.co_unlock(lockname)
     return result
 end

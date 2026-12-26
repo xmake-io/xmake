@@ -87,7 +87,14 @@ function main(name, flags, opt)
     scheduler.co_lock(key)
 
     -- attempt to get result from cache first
-    local result = detectcache:get2("lib.detect.has_flags", key)
+    local cacheinfo = detectcache:get("lib.detect.has_flags")
+    if not cacheinfo then
+        -- since has_flags may be switched to other concurrent processes during cache saving,
+        -- we need to commit the initialized cache to avoid multiple cache objects overwriting it.
+        cacheinfo = {}
+        detectcache:set("lib.detect.has_flags", cacheinfo)
+    end
+    local result = cacheinfo[key]
     if result ~= nil and not opt.force then
         scheduler.co_unlock(key)
         return result
@@ -140,8 +147,12 @@ function main(name, flags, opt)
         end
     end
 
-    -- save result to cache
-    detectcache:set2("lib.detect.has_flags", key, result)
+    -- A killed probe is not a negative result.
+    local co = scheduler.co_running()
+    if not (co and co:data("runjobs.aborted")) then
+        cacheinfo[key] = result
+        detectcache:set("lib.detect.has_flags", cacheinfo)
+    end
     scheduler.co_unlock(key)
     return result
 end

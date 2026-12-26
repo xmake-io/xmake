@@ -87,6 +87,7 @@ function main(sdkdir, opt)
     end
 
     -- save to cache
-    detectcache:set2(key, "masm32", masm32 or false)
+    cacheinfo.masm32 = masm32 or false
+    detectcache:set(key, cacheinfo)
     return masm32
 end

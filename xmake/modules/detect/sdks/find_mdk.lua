@@ -116,6 +116,7 @@ function main(sdkdir, opt)
     end
 
     -- save to cache
-    detectcache:set2(key, "mdk", mdk or false)
+    cacheinfo.mdk = mdk or false
+    detectcache:set(key, cacheinfo)
     return mdk
 end
