@@ -78,9 +78,18 @@ function xpack:extraconf(name, item, key)
     end
 end
 
--- get the package license
+-- get the package license, we will also get it from the first target that sets it
 function xpack:license()
-    return self:get("license")
+    local license = self:get("license")
+    if license == nil then
+        for _, target in ipairs(self:targets()) do
+            license = target:license()
+            if license then
+                break
+            end
+        end
+    end
+    return license
 end
 
 -- get the package title
