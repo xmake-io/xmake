@@ -9,6 +9,13 @@ function test_list_targets_json_format(t)
     t:require(table.contains(targets, "ui"))
 end
 
+function test_list_targets_empty_group(t)
+    local outdata = os.iorunv("xmake", {"show", "-l", "targets", "--group=missing", "--format=json"})
+    local targets = json.decode(outdata)
+    t:are_equal(#targets, 0)
+    t:are_equal(json.is_marked_as_array(targets), true)
+end
+
 function test_list_targets_plain_format(t)
     local outdata = os.iorunv("xmake", {"show", "-l", "targets", "--format=plain"})
     t:require(outdata:find("app", 1, true))
