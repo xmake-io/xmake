@@ -80,6 +80,10 @@ function json._pure_escape_str(s)
     for i, c in ipairs(in_char) do
         s = s:gsub(c, '\\' .. out_char[i])
     end
+    -- Escape the remaining control bytes after the short escapes above.
+    s = s:gsub("[%z\1-\31]", function (c)
+        return string.format("\\u%04x", c:byte())
+    end)
     return s
 end
 
