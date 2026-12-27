@@ -91,12 +91,29 @@ function _pack_packages()
     if jobs then
         jobs = tonumber(jobs)
     end
+    -- a failed package, e.g. a missing packaging tool of one format, should not abort
+    -- the other packages, so we collect the failures and raise them after all jobs are done
+    local failures = {}
     runjobs("pack_packages", function (index)
         local package = packages[index]
         if package then
-            _pack_package(package)
+            try
+            {
+                function ()
+                    _pack_package(package)
+                end,
+                catch
+                {
+                    function (errors)
+                        table.insert(failures, string.format("%s (%s): %s", package:fullname(), package:format(), errors))
+                    end
+                }
+            }
         end
     end, {total = #packages, comax = jobs or os.default_njob(), isolate = true})
+    if #failures > 0 then
+        raise("failed to pack %d package(s):\n%s", #failures, table.concat(failures, "\n"))
+    end
 end
 
 function _build_targets()
