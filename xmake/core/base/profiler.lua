@@ -165,6 +165,23 @@ function profiler:start()
     end
 end
 
+-- save a performance report
+function profiler:_save_report(kind, report_lines)
+    local outfile = os.getenv("XMAKE_PROFILE_FILE")
+    if outfile and outfile ~= "" then
+        -- Tasks may have changed directories since xmake was invoked.
+        outfile = path.absolute(outfile, os.workingdir())
+    else
+        outfile = path.join(os.tmpdir(), "perf-" .. kind .. "-" .. os.date("%d-%m-%y-%S-%M-%H") .. ".log")
+    end
+    local ok, errors = io.writefile(outfile, report_lines)
+    if ok then
+        utils.print("full log written to %s", outfile)
+    else
+        utils.warning("%s", errors)
+    end
+end
+
 -- stop profiling and print results
 function profiler:stop()
     if self:is_trace() then
@@ -184,7 +201,6 @@ function profiler:stop()
 
         -- show and save reports
         local report_lines = ""
-        local outfile = path.join(os.tmpdir(), "perf-call-" .. os.date("%d-%m-%y-%S-%M-%H") .. ".log")
         for _, report in ipairs(reports) do
             local percent = (report.totaltime / totaltime) * 100
             if percent < 1 then
@@ -194,8 +210,7 @@ function profiler:stop()
             report_lines = report_lines .. report_line .. "\n"
             utils.print(report_line)
         end
-        utils.print("full log written to %s", outfile)
-        io.writefile(outfile, report_lines)
+        self:_save_report("call", report_lines)
     elseif self:is_perf("tag") then
 
         -- sort reports, topN
@@ -210,7 +225,6 @@ function profiler:stop()
         -- show and save reports
         local count = 0
         local max_count = 64
-        local outfile = path.join(os.tmpdir(), "perf-tag-" .. os.date("%d-%m-%y-%S-%M-%H") .. ".log")
         local report_lines = ""
         while h:length() > 0 do
             local report = h:pop()
@@ -226,8 +240,7 @@ function profiler:stop()
             utils.print("...")
             count = count + 1
         end
-        utils.print("full log written to %s", outfile)
-        io.writefile(outfile, report_lines)
+        self:_save_report("tag", report_lines)
    end
 end
 
