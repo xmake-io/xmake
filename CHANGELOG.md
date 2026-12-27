@@ -2,6 +2,10 @@
 
 ## master
 
+### New features
+
+* Support the FTLC C23/C++23 compiler via the `ftlc` toolchain
+
 ## v3.1.3
 
 ### New features
@@ -2638,6 +2642,10 @@
 # 更新日志
 
 ## master
+
+### 新特性
+
+* 新增 `ftlc` 工具链，支持 FTLC C23/C++23 编译器
 
 ## v3.1.3
 

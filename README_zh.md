@@ -309,6 +309,7 @@ ti-c6000      TI-CGT C6000 compiler
 iararm        IAR ARM C/C++ Compiler
 kotlin-native Kotlin Native Programming Language Compiler
 filc          A memory safe implementation of the C and C++ programming languages (https://fil-c.org/)
+ftlc          FTLC C23/C++23 compiler (https://github.com/rysana-os/ftlc)
 ascendc       Huawei Ascend C (bisheng compiler driver)
 ```
 

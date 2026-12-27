@@ -1,0 +1,20 @@
+set_toolchains("ftlc")
+
+add_rules("mode.debug", "mode.release")
+
+target("util")
+    set_kind("static")
+    add_files("src/util.c")
+    add_includedirs("inc", {public = true})
+    add_sysincludedirs("sysinc")
+    set_languages("c17")
+    set_warnings("allextra")
+
+target("demo")
+    set_kind("binary")
+    add_deps("util")
+    add_files("src/main.c", "src/greeter.cpp")
+    add_includedirs("inc")
+    set_languages("c17", "c++17")
+    set_warnings("allextra")
+    add_vectorexts("sse4.2")
