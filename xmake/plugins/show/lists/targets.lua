@@ -20,6 +20,7 @@
 
 -- imports
 import("core.base.option")
+import("core.base.json")
 import("core.project.config")
 import("core.project.project")
 import("core.platform.platform")
@@ -29,7 +30,7 @@ import(".showlist")
 function main()
     config.load()
 
-    local targets = {}
+    local targets = json.mark_as_array({})
     local group_pattern = option.get("group")
     if group_pattern then
         group_pattern = "^" .. path.pattern(group_pattern) .. "$"
