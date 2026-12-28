@@ -168,11 +168,11 @@ end
 -- save a performance report
 function profiler:_save_report(kind, report_lines)
     local outfile = os.getenv("XMAKE_PROFILE_FILE")
-    if outfile and outfile ~= "" then
+    if not outfile or outfile == "" then
+        outfile = path.join(os.tmpdir(), "perf-" .. kind .. "-" .. os.date("%d-%m-%y-%S-%M-%H") .. ".log")
+    elseif not path.is_absolute(outfile) then
         -- Tasks may have changed directories since xmake was invoked.
         outfile = path.absolute(outfile, os.workingdir())
-    else
-        outfile = path.join(os.tmpdir(), "perf-" .. kind .. "-" .. os.date("%d-%m-%y-%S-%M-%H") .. ".log")
     end
     local ok, errors = io.writefile(outfile, report_lines)
     if ok then

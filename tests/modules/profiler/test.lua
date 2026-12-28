@@ -22,7 +22,7 @@ function test_profile_file(t)
 
     -- A second run should replace the report at the same path.
     local output = _profile(tmpdir, "perf:call", report)
-    t:require(output:find("build profile.log", 1, true))
+    t:require(output:find(report, 1, true))
     t:require_not(io.readfile(report):find(", profile-file-test", 1, true))
     os.tryrm(tmpdir)
 end
@@ -37,24 +37,33 @@ function test_profile_file_error(t)
     os.tryrm(tmpdir)
 end
 
-function test_cleaner_preserves_build_profile(t)
+function test_cleaner_disables_profiling(t)
     local tmpdir = os.tmpfile()
     os.mkdir(tmpdir)
     local report = path.join(tmpdir, "build.log")
-    _profile(tmpdir, "perf:tag", report)
-    local before = io.readfile(report)
-    t:require(before:find("profile-file-test", 1, true))
-
-    -- Run the detached helper last so the test does not depend on scheduling.
-    local cleaner = path.join(os.programdir(), "actions", "build", "cleaner.lua")
-    os.iorunv(os.programfile(), {"lua", cleaner}, {curdir = tmpdir, envs = {
+    local script = [[
+        import("actions.build.cleaner", {rootdir = os.programdir()})
+        local execv = os.execv
+        local ran = false
+        -- Wait for the cleaner so we can check its output before the parent exits.
+        os.execv = function (program, argv, opt)
+            opt.detach = false
+            execv(program, argv, opt)
+            ran = true
+        end
+        cleaner.cleanup()
+        assert(ran)
+        assert(not os.isfile(os.getenv("XMAKE_PROFILE_FILE")))
+    ]]
+    os.iorunv(os.programfile(), {"lua", "-c", script}, {curdir = tmpdir, envs = {
         XMAKE_PROFILE = "perf:tag",
         XMAKE_PROFILE_FILE = report,
         XMAKE_TMPDIR = tmpdir,
         XMAKE_CONFIGDIR = path.join(tmpdir, "config"),
         XMAKE_PKG_CACHEDIR = path.join(tmpdir, "packages")
     }})
-    t:are_equal(io.readfile(report), before)
+    t:require(os.isfile(report))
+    t:are_equal(#os.files(path.join(tmpdir, "**", "perf-*.log")), 0)
     os.tryrm(tmpdir)
 end
 

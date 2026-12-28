@@ -21,7 +21,6 @@
 -- imports
 import("core.base.option")
 import("core.base.global")
-import("core.base.process")
 import("core.project.config")
 import("core.project.project")
 import("core.package.package")
@@ -54,18 +53,14 @@ function cleanup()
     try
     {
         function ()
-            process.openv(os.programfile(), argv, {stdout = path.join(os.tmpdir(), "cleaner.log"), detach = true}):close()
+            os.execv(os.programfile(), argv, {stdout = path.join(os.tmpdir(), "cleaner.log"),
+                                              detach = true, envs = {XMAKE_PROFILE = ""}})
         end
     }
 end
 
 -- the main function
 function main()
-
-    -- This background process must not overwrite the build's profile.
-    if os.getenv("XMAKE_PROFILE_FILE") then
-        os.setenv("XMAKE_PROFILE_FILE", "")
-    end
 
     -- clean up the temporary files at last 30 days, @see os.tmpdir()
     local parentdir = path.directory(os.tmpdir())
