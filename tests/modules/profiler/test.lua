@@ -37,6 +37,27 @@ function test_profile_file_error(t)
     os.tryrm(tmpdir)
 end
 
+function test_cleaner_preserves_build_profile(t)
+    local tmpdir = os.tmpfile()
+    os.mkdir(tmpdir)
+    local report = path.join(tmpdir, "build.log")
+    _profile(tmpdir, "perf:tag", report)
+    local before = io.readfile(report)
+    t:require(before:find("profile-file-test", 1, true))
+
+    -- Run the detached helper last so the test does not depend on scheduling.
+    local cleaner = path.join(os.programdir(), "actions", "build", "cleaner.lua")
+    os.iorunv(os.programfile(), {"lua", cleaner}, {curdir = tmpdir, envs = {
+        XMAKE_PROFILE = "perf:tag",
+        XMAKE_PROFILE_FILE = report,
+        XMAKE_TMPDIR = tmpdir,
+        XMAKE_CONFIGDIR = path.join(tmpdir, "config"),
+        XMAKE_PKG_CACHEDIR = path.join(tmpdir, "packages")
+    }})
+    t:are_equal(io.readfile(report), before)
+    os.tryrm(tmpdir)
+end
+
 function test_default_profile_file(t)
     local tmpdir = os.tmpfile()
     os.mkdir(tmpdir)

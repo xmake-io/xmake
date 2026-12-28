@@ -97,6 +97,11 @@ end
 -- the main function
 function main()
 
+    -- This background process must not overwrite the build's profile.
+    if os.getenv("XMAKE_PROFILE_FILE") then
+        os.setenv("XMAKE_PROFILE_FILE", "")
+    end
+
     -- in project?
     if not os.isfile(os.projectfile()) then
         return
