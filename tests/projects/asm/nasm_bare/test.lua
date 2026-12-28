@@ -4,6 +4,9 @@ import("core.tool.toolchain")
 -- the nasm toolchain has no cross sdk, but it should be available for cross-compilation platforms
 -- @see https://github.com/xmake-io/xmake/issues/7729
 function test_asflags(t)
+    if not find_tool("nasm") then
+        return t:skip("nasm not found")
+    end
     local function check(plat, arch, asflags)
         local nasm = toolchain.load("nasm", {plat = plat, arch = arch})
         t:require(nasm:check())
