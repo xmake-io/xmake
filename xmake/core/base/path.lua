@@ -127,7 +127,7 @@ function _instance:relative(rootdir)
 end
 
 function _instance:join(...)
-    local items = {self:str()}
+    local items = {self:rawstr()}
     for _, item in ipairs(table.pack(...)) do
         table.insert(items, tostring(item))
     end
@@ -145,7 +145,7 @@ end
 -- concat two paths
 function _instance:__concat(other)
     if path.instance_of(self) then
-        return path.new(path.join(self:str(), tostring(other)), self._TRANSFORM)
+        return path.new(path.join(self:rawstr(), tostring(other)), self._TRANSFORM)
     elseif type(self) == "string" then
         return path.new(tostring(other), function (p)
             return self .. p

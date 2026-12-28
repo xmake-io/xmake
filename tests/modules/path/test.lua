@@ -151,3 +151,22 @@ function test_instance(t)
     t:are_equal(path("/tmp/a", function (p) return "--key=" .. p end):rawstr(), "/tmp/a")
     t:are_equal(path("/tmp/a", function (p) return "--key=" .. p end):clone():set("/tmp/b"):str(), "--key=/tmp/b")
 end
+
+function test_join_transformed_path(t)
+    local dir = path("generated", function (p) return "--key=" .. p end)
+    local child = dir:join("sdk", "headers")
+    local expected = path.join("generated", "sdk", "headers")
+    t:are_equal(child:rawstr(), expected)
+    t:are_equal(child:str(), "--key=" .. expected)
+    t:are_equal(dir:rawstr(), "generated")
+    t:are_equal(dir:str(), "--key=generated")
+end
+
+function test_concat_transformed_path(t)
+    local dir = "-I" .. path("generated")
+    local child = dir .. "headers"
+    local expected = path.join("generated", "headers")
+    t:are_equal(child:rawstr(), expected)
+    t:are_equal(tostring(child), "-I" .. expected)
+    t:are_equal(child:clone():set("other"):str(), "-Iother")
+end
