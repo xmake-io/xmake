@@ -200,11 +200,13 @@ function sandbox_lib_detect_find_program._find(name, paths, opt)
     -- attempt to find it from regists
     if os.host() == "windows" then
         local program_name = name:lower()
-        if not program_name:endswith(".exe") then
+        local has_exe = program_name:endswith(".exe")
+        if not has_exe then
             program_name = program_name .. ".exe"
         end
         if path.is_absolute(program_name) and os.isfile(program_name) then
-            program_path = program_name
+            -- keep the original case, some programs (e.g. emcc) record and compare their own path
+            program_path = has_exe and name or name .. ".exe"
         else
             program_path = winos.registry_query("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\" .. program_name)
         end
