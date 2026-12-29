@@ -152,7 +152,7 @@ function serialize._maketable(obj, opt, level, pathsegs, reftab)
                 end
             else -- type(k) == "number"
                 format = nformat
-                key = is_luajit and serialize._make(k, opt) or k
+                key = serialize._make(k, opt)
             end
             -- concat k = v
             table.insert(bodystrs, string.format(format, key, v))
@@ -265,12 +265,13 @@ function serialize._make(obj, opt)
         elseif inf_val == -1 then -- fix -huge for Solaris
             return "-inf"
         end
-        if is_luajit then
+        local str = tostring(obj)
+        if is_luajit and tonumber(str) ~= obj then
             -- LuaJIT's tostring can round timestamps and pointer-sized numbers.
-            local str = tostring(obj)
-            return tonumber(str) == obj and str or string.format("%.17g", obj)
+            str = string.format("%.17g", obj)
         end
-        return serialize._makedefault(obj, opt)
+        -- A decimal comma would separate Lua table fields (https://github.com/xmake-io/xmake/issues/7986).
+        return (str:gsub(",", "."))
     elseif type(obj) == "table" then
         return serialize._maketable(obj, opt)
     elseif type(obj) == "function" then
