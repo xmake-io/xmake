@@ -58,6 +58,13 @@ function nf_symbol(self, level)
     return _super.nf_symbol(self, level)
 end
 
+-- make the runtime flag
+--
+-- emscripten only ships libc++, and even with dynamic linking it is only
+-- linked into the main module, so there is no c++ runtime to select here.
+function nf_runtime(self, runtime, opt)
+end
+
 -- make the link arguments list
 function linkargv(self, objectfiles, targetkind, targetfile, flags, opt)
 
