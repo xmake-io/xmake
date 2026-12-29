@@ -20,6 +20,13 @@ function roundtrip(round0)
     return round5
 end
 
+-- Run with LC_NUMERIC=de_DE.UTF-8 to exercise comma decimal separators.
+function test_locale_numbers(t)
+    local mtimes = {["xmake.lua"] = 1700000000.1234567}
+    t:are_equal(roundtrip(mtimes), mtimes)
+    t:are_equal(roundtrip({[-1.25] = -1.25e-20, label = "1,25"}), {[-1.25] = -1.25e-20, label = "1,25"})
+end
+
 function test_number(t)
     t:are_equal(roundtrip(12), 12)
     t:are_equal(roundtrip(0), 0)
