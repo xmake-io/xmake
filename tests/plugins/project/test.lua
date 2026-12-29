@@ -1,3 +1,4 @@
+import("core.base.json")
 import("core.project.config")
 import("core.platform.platform")
 import("core.tool.toolchain")
@@ -128,6 +129,53 @@ function test_compile_commands(t)
 
     -- clean up
     os.cd(os.scriptdir())
+    os.tryrm(tempdir)
+end
+
+function test_compile_commands_target(t)
+    local tempdir = os.tmpfile()
+    os.mkdir(tempdir)
+    io.writefile(path.join(tempdir, "shared.c"), "int main(void) { return 0; }")
+    io.writefile(path.join(tempdir, "unit.c"), "int main(void) { return 0; }")
+    io.writefile(path.join(tempdir, "xmake.lua"), [[
+target("chip_a")
+    set_kind("binary")
+    add_files("shared.c")
+    add_defines("CHIP_A")
+
+target("chip_b")
+    set_kind("binary")
+    add_files("shared.c")
+    add_defines("CHIP_B")
+    add_tests("smoke")
+    add_tests("unit", {files = "unit.c", remove_files = "shared.c"})
+]])
+
+    -- Switch targets in one process to exercise per-database command deduplication.
+    io.writefile(path.join(tempdir, "generate.lua"), [[
+import("core.base.task")
+for i, name in ipairs({"chip_a", "chip_b", "chip_a"}) do
+    local outputdir = "out" .. i
+    os.mkdir(outputdir)
+    task.run("project", {kind = "compile_commands", target = name, outputdir = outputdir})
+end
+]])
+    os.vrunv("xmake", {"lua", "generate.lua"}, {curdir = tempdir})
+
+    local function sources(index)
+        local database = path.join(tempdir, "out" .. index, "compile_commands.json")
+        local files = {}
+        for _, entry in ipairs(json.decode(io.readfile(database))) do
+            local define = table.concat(entry.arguments, " "):match("CHIP_[AB]") or ""
+            table.insert(files, path.filename(entry.file) .. ":" .. define)
+        end
+        table.sort(files)
+        return files
+    end
+
+    t:are_equal(sources(1), {"shared.c:CHIP_A"})
+    t:are_equal(sources(2), {"shared.c:CHIP_B", "unit.c:CHIP_B"})
+    t:are_equal(sources(3), {"shared.c:CHIP_A"})
     os.tryrm(tempdir)
 end
 
