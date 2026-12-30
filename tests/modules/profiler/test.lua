@@ -16,7 +16,7 @@ function test_profile_file(t)
     local tmpdir = os.tmpfile()
     os.mkdir(tmpdir)
     local report = path.join(tmpdir, "reports", "build profile.log")
-    _profile(tmpdir, "perf:tag", path.relative(report, tmpdir))
+    _profile(tmpdir, "perf:tag", report)
     t:require(os.isfile(report))
     t:require(io.readfile(report):find(", profile-file-test", 1, true))
 
@@ -24,6 +24,18 @@ function test_profile_file(t)
     local output = _profile(tmpdir, "perf:call", report)
     t:require(output:find(report, 1, true))
     t:require_not(io.readfile(report):find(", profile-file-test", 1, true))
+    os.tryrm(tmpdir)
+end
+
+function test_relative_profile_file(t)
+    local tmpdir = os.tmpfile()
+    os.mkdir(tmpdir)
+    for _, mode in ipairs({"perf:tag", "perf:call"}) do
+        local output = _profile(tmpdir, mode, "relative.log")
+        t:require(output:find("XMAKE_PROFILE_FILE must be an absolute path", 1, true))
+        t:require_not(output:find("full log written", 1, true))
+        t:are_equal(#os.files(path.join(tmpdir, "**", "*.log")), 0)
+    end
     os.tryrm(tmpdir)
 end
 

@@ -171,8 +171,8 @@ function profiler:_save_report(kind, report_lines)
     if not outfile or outfile == "" then
         outfile = path.join(os.tmpdir(), "perf-" .. kind .. "-" .. os.date("%d-%m-%y-%S-%M-%H") .. ".log")
     elseif not path.is_absolute(outfile) then
-        -- Tasks may have changed directories since xmake was invoked.
-        outfile = path.absolute(outfile, os.workingdir())
+        utils.error("XMAKE_PROFILE_FILE must be an absolute path")
+        return
     end
     local ok, errors = io.writefile(outfile, report_lines)
     if ok then
