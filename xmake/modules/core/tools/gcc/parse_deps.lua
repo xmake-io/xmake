@@ -104,6 +104,8 @@ function main(depsdata, opt)
                 -- skip other `xxx.o:` block
                 break
             end
+            -- drop the outputs before the colon, e.g. `xxx.o : xxx.cu` or `xxx.o gcm.cache/xxx.gcm: xxx.cc`
+            results = hashset.new()
         else
             includefile = includefile:replace(space_placeholder, ' ', plain)
             -- make escapes `$` in dependency paths as `$$`
