@@ -92,7 +92,7 @@ function _get_customcmd(package, installcmds, cmd)
     elseif kind == "mv" then
         local srcpath = _translate_filepath(package, cmd.srcpath)
         local dstpath = _translate_filepath(package, cmd.dstpath)
-        table.insert(installcmds, string.format("mv \"%s\" \"%s\"", srcfile, dstfile))
+        table.insert(installcmds, string.format("mv \"%s\" \"%s\"", srcpath, dstpath))
     elseif kind == "cd" then
         local dir = _translate_filepath(package, cmd.dir)
         table.insert(installcmds, string.format("cd \"%s\"", dir))
