@@ -293,8 +293,7 @@ function _archive_using_tar(archivefile, inputfiles, extension, opt)
     table.insert(argv, archivefile_tar and archivefile_tar or archivefile)
     if opt.excludes then
         for _, exclude in ipairs(opt.excludes) do
-            table.insert(argv, "--exclude=")
-            table.insert(argv, exclude)
+            table.insert(argv, "--exclude=" .. exclude)
         end
     end
     if not opt.recurse then
