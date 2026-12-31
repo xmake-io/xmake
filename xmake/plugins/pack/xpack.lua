@@ -539,7 +539,7 @@ end
 
 -- get the components
 function xpack:components()
-    local components = _g.components
+    local components = self._components
     if components == nil then
         components = {}
         local xpack_component_scope = project.scope("xpack_component")
@@ -552,7 +552,7 @@ function xpack:components()
                 raise("unknown xpack component(%s) in xpack(%s)", component_name, self:name())
             end
         end
-        _g.components = components
+        self._components = components
     end
     return components
 end
