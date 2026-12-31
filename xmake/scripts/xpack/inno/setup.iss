@@ -20,7 +20,8 @@ WizardStyle=modern
 PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=commandline
 ${PACKAGE_INNO_ARCH}
-VersionInfoVersion=${PACKAGE_VERSION_MAJOR}.${PACKAGE_VERSION_MINOR}.${PACKAGE_VERSION_ALTER}.0
+VersionInfoVersion=${PACKAGE_VERSION_WIN}
+VersionInfoTextVersion=${PACKAGE_VERSION}
 SetupIconFile=${PACKAGE_ICONFILE}
 LicenseFile=${PACKAGE_LICENSEFILE}
 UninstallDisplayIcon=${PACKAGE_DISPLAYICON}

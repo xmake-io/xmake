@@ -575,6 +575,46 @@ function _new(name, info)
     return xpack {name, info:clone(), namespace}
 end
 
+-- parse a Windows PE four-part numeric version string (each segment 0..65535)
+function parse_win_version(version)
+    local parts = {}
+    if type(version) == "string" and #version > 0 then
+        local pos = version:match("^[vV]?()")
+        if pos then
+            local first, nextpos = version:match("^(%d+)()", pos)
+            if first then
+                table.insert(parts, first)
+                pos = nextpos
+                while true do
+                    local seg, np = version:match("^%.(%d+)()", pos)
+                    if not seg then
+                        break
+                    end
+                    table.insert(parts, seg)
+                    pos = np
+                end
+            end
+        end
+    end
+    if #parts > 4 then
+        wprint("version(%s) has more than 4 numeric segments, truncating to first 4 for Windows version info", version)
+        parts = {parts[1], parts[2], parts[3], parts[4]}
+    end
+    for i = 1, 4 do
+        local seg = parts[i]
+        if seg then
+            local num = tonumber(seg)
+            if not num or num > 65535 then
+                raise("invalid Windows version segment '%s' in version '%s': each part must be in 0..65535 (use set_version(\"x.y.z\", {build = \"...\"}) for large build numbers)", seg, version)
+            end
+            parts[i] = string.format("%d", num)
+        else
+            parts[i] = "0"
+        end
+    end
+    return table.concat(parts, "."), parts
+end
+
 -- get xpack packages
 function packages()
     local packages = _g.packages
