@@ -272,7 +272,7 @@ Function .onInit
   ${EndIf}
 FunctionEnd
 
-Section "${PACKAGE_NAME} (required)" InstallExeutable
+Section "${PACKAGE_NAME} (required)" InstallExecutable
 
   SectionIn RO
 
@@ -294,7 +294,7 @@ Section "${PACKAGE_NAME} (required)" InstallExeutable
     WriteRegStr   ${RootKey} ${RegUninstall} "Comments"              "${PACKAGE_DESCRIPTION}"
     WriteRegStr   ${RootKey} ${RegUninstall} "Publisher"             "${PACKAGE_COPYRIGHT}"
     WriteRegStr   ${RootKey} ${RegUninstall} "UninstallString"       '"$InstDir\uninstall.exe"'
-    WriteRegStr   ${RootKey} ${RegUninstall} "QuiteUninstallString"  '"$InstDir\uninstall.exe" /S'
+    WriteRegStr   ${RootKey} ${RegUninstall} "QuietUninstallString"  '"$InstDir\uninstall.exe" /S'
     WriteRegStr   ${RootKey} ${RegUninstall} "InstallLocation"       $InstDir
     WriteRegStr   ${RootKey} ${RegUninstall} "HelpLink"              "${PACKAGE_HOMEPAGE}"
     WriteRegStr   ${RootKey} ${RegUninstall} "URLInfoAbout"          "${PACKAGE_HOMEPAGE}"
@@ -335,13 +335,13 @@ SectionEnd
 ${PACKAGE_NSIS_INSTALL_SECTIONS}
 
 ; define language strings
-LangString DESC_InstallExeutable ${LANG_ENGLISH} "${PACKAGE_DESCRIPTION}"
+LangString DESC_InstallExecutable ${LANG_ENGLISH} "${PACKAGE_DESCRIPTION}"
 LangString DESC_InstallPath ${LANG_ENGLISH} "Add ${PACKAGE_NAME} to PATH"
 ${PACKAGE_NSIS_INSTALL_DESCS}
 
 ; assign language strings to sections
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-!insertmacro MUI_DESCRIPTION_TEXT ${InstallExeutable} $(DESC_InstallExeutable)
+!insertmacro MUI_DESCRIPTION_TEXT ${InstallExecutable} $(DESC_InstallExecutable)
 !insertmacro MUI_DESCRIPTION_TEXT ${InstallPath} $(DESC_InstallPath)
 ${PACKAGE_NSIS_INSTALL_DESCRIPTION_TEXTS}
 !insertmacro MUI_FUNCTION_DESCRIPTION_END

@@ -141,7 +141,7 @@ end
 
 -- get the source root directory
 function xpack_component:source_rootdir()
-    return self:package():souece_rootdir()
+    return self:package():source_rootdir()
 end
 
 -- get the source directory

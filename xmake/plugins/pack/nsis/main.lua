@@ -42,7 +42,7 @@ function _check_makensis(program)
         Function .onInit
         FunctionEnd
 
-        Section "test" InstallExeutable
+        Section "test" InstallExecutable
         SectionEnd
 
         Function un.onInit
