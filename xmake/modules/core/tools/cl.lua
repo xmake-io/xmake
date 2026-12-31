@@ -566,7 +566,7 @@ function _preprocess(program, argv, opt)
             skipped = 1
         elseif flag == "-I" or flag == "-sourceDependencies" or flag == "/sourceDependencies" then
             skipped = 2
-        elseif opt.remote and flag:startswith("-Fd") or flag:startswith("/Fd") then
+        elseif opt.remote and (flag:startswith("-Fd") or flag:startswith("/Fd")) then
             skipped = 1
             pdbfile = flag:sub(4) --TODO handle remote pdb
         end
