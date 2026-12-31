@@ -115,7 +115,7 @@ function run_deploy(target, bindir, installfiles)
 
     -- make sure user flags have priority over default
     local user_flags = table.wrap(target:values("qt.deploy.flags"))
-    if table.contains(user_flags, "--debug", "--release") then
+    if not table.contains(user_flags, "--debug", "--release") then
         if is_mode("debug") then
             table.insert(argv, "--debug")
         else
