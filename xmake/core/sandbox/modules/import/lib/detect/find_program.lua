@@ -197,43 +197,29 @@ function sandbox_lib_detect_find_program._find(name, paths, opt)
         return
     end
 
-    -- attempt to find it from regists
-    if os.host() == "windows" then
-        local program_name = name:lower()
-        if not program_name:endswith(".exe") then
-            program_name = program_name .. ".exe"
+    -- attempt to find it from absolute path
+    if path.is_absolute(name) then
+        local program_path = name
+        if os.host() == "windows" and not os.isfile(program_path) and not program_path:lower():endswith(".exe") then
+            program_path = program_path .. ".exe"
         end
-        if path.is_absolute(program_name) and os.isfile(program_name) then
-            program_path = program_name
-        else
-            program_path = winos.registry_query("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\" .. program_name)
+        if os.isfile(program_path) and (os.host() ~= "windows" or os.isexec(program_path)) then
+            return sandbox_lib_detect_find_program._check(program_path, opt)
         end
-        if program_path then
-            program_path = program_path:trim()
-            if os.isexec(program_path) then
+        -- fallback for absolute path with arguments, e.g. "/usr/bin/zig c++"
+        return sandbox_lib_detect_find_program._check(name, opt)
+    end
+
+    -- attempt to find it use `which program` command
+    if os.host() ~= "windows" then
+        local ok, result = os.iorunv("which", {name})
+        if ok and result then
+            local program_path = result:trim()
+            if #program_path > 0 then
                 local program_path_real = sandbox_lib_detect_find_program._check(program_path, opt)
                 if program_path_real then
                     return program_path_real
                 end
-            end
-        end
-    else
-        if path.is_absolute(name) and os.isfile(name) then
-            program_path = name
-        else
-            -- attempt to find it use `which program` command
-            local ok, result = os.iorunv("which", {name})
-            if ok and result then
-                program_path = result:trim()
-            else
-                program_path = nil
-            end
-        end
-
-        if program_path then
-            local program_path_real = sandbox_lib_detect_find_program._check(program_path, opt)
-            if program_path_real then
-                return program_path_real
             end
         end
     end
@@ -276,6 +262,18 @@ function sandbox_lib_detect_find_program._find(name, paths, opt)
                     if program_path_real then
                         return program_path_real
                     end
+                end
+            end
+        end
+
+        -- attempt to find it from App Paths registry
+        local program_path = winos.registry_query("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\" .. program_name)
+        if program_path then
+            program_path = program_path:trim()
+            if os.isexec(program_path) then
+                local program_path_real = sandbox_lib_detect_find_program._check(program_path, opt)
+                if program_path_real then
+                    return program_path_real
                 end
             end
         end
