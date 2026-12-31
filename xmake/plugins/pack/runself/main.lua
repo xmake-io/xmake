@@ -85,7 +85,7 @@ function _write_installcmd(package, scriptfile, cmd)
     elseif kind == "mv" then
         local srcpath = cmd.srcpath
         local dstpath = cmd.dstpath
-        scriptfile:print("mv \"%s\" \"%s\"", srcfile, dstfile)
+        scriptfile:print("mv \"%s\" \"%s\"", srcpath, dstpath)
     elseif kind == "cd" then
         local dir = cmd.dir
         scriptfile:print("cd \"%s\"", dir)
