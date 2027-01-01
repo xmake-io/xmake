@@ -81,7 +81,8 @@ function _get_customcmd(package, installcmds, cmd)
                     dstfile = path.join(dstfile, path.filename(srcfile))
                 end
             end
-            table.insert(installcmds, string.format("install -Dpm0644 \"%s\" \"%s\"", path.absolute(srcfile), dstfile))
+            local mode = os.isexec(srcfile) and "0755" or "0644"
+            table.insert(installcmds, string.format("install -Dpm%s \"%s\" \"%s\"", mode, path.absolute(srcfile), dstfile))
         end
     elseif kind == "rm" then
         local filepath = _translate_filepath(package, cmd.filepath)
