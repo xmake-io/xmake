@@ -1,0 +1,7 @@
+export module bar;
+
+import foo;
+
+export namespace bar {
+int value();
+}

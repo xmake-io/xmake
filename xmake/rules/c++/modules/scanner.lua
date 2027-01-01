@@ -205,10 +205,24 @@ end
 
 -- get package modules
 function _get_package_modules(target, package, opt)
-    profiler.enter(target:fullname(), "c++ modules", "scanner", "get modules from package", package:name())
+    -- package can be a package instance or a dependency descriptor
+    -- saved in required package info
+    local name = package.name
+    if type(name) == "function" then
+        name = package:name()
+    end
+    local installdir = package.installdir
+    if type(installdir) == "function" then
+        installdir = package:installdir()
+    end
+    local libraryfiles = package.libraryfiles
+    if type(libraryfiles) == "function" then
+        libraryfiles = package:libraryfiles()
+    end
+    profiler.enter(target:fullname(), "c++ modules", "scanner", "get modules from package", name)
     opt = opt or {}
     local package_modules
-    local modulesdir = path.join(package:installdir(), "modules")
+    local modulesdir = path.join(installdir, "modules")
     local metafiles = os.files(path.join(modulesdir, "*", "*.meta-info"))
     local jobs = jobgraph.new()
     for _, metafile in ipairs(metafiles) do
@@ -216,7 +230,7 @@ function _get_package_modules(target, package, opt)
             package_modules = package_modules or {}
             local modulefile, _, metadata = _parse_meta_info(target, metafile)
 
-            local bmionly = package:libraryfiles() and true or false
+            local bmionly = libraryfiles and true or false
             package_modules[path.join(modulesdir, modulefile)] = {defines = metadata.defines,
                                                                   undefines = metadata.undefines,
                                                                   bmionly = bmionly,
@@ -224,8 +238,8 @@ function _get_package_modules(target, package, opt)
                                                                   from_package = true}
         end)
     end
-    runjobs(format("parsing package %s module metafiles", package:name()), jobs, {comax = option.get("jobs") or os.default_njob()})
-    profiler.leave(target:fullname(), "c++ modules", "scanner", "get modules from package", package:name())
+    runjobs(format("parsing package %s module metafiles", name), jobs, {comax = option.get("jobs") or os.default_njob()})
+    profiler.leave(target:fullname(), "c++ modules", "scanner", "get modules from package", name)
     return package_modules
 end
 
@@ -233,6 +247,11 @@ function _get_packages_for(target)
     local packages = {}
     for _, pkg in pairs(target:orderpkgs()) do
         packages[pkg:name()] = {pkg = pkg, from_dep = false, from_package = true}
+        -- expose modules of package dependencies, just like register_packages
+        -- propagates their headers and libraries
+        for _, dep in pairs(table.wrap(pkg:get("__librarydep_modules"))) do
+            packages[dep.name] = packages[dep.name] or {pkg = dep, from_dep = false, from_package = true}
+        end
     end
     for name, dep in pairs(target:orderdeps()) do
         local dep_packages = _get_packages_for(dep)
