@@ -70,8 +70,14 @@ end
 -- get relative unix path
 function _get_relative_unix_path(filepath, outputdir)
     filepath = _translate_path(filepath, outputdir)
-    filepath = _escape_path(path.translate(filepath))
-    return os.args(filepath)
+    return _escape_path(path.translate(filepath))
+end
+
+-- get relative unix path for a build statement
+-- ninja does not know quotes here, spaces and colons must be escaped with `$`
+function _get_ninja_path(filepath, outputdir)
+    filepath = _get_relative_unix_path(filepath, outputdir)
+    return (filepath:gsub("[$ :]", "$%0"))
 end
 
 -- translate compiler flags
@@ -129,7 +135,7 @@ end
 
 -- add rules for generator
 function _add_rules_for_generator(ninjafile, outputdir)
-    local projectdir = _get_relative_unix_path(os.projectdir(), outputdir)
+    local projectdir = os.args(_get_relative_unix_path(os.projectdir(), outputdir))
     ninjafile:print("rule gen")
     ninjafile:print(" command = xmake project -P %s -k ninja", projectdir)
     ninjafile:print(" description = regenerating ninja files")
@@ -334,10 +340,8 @@ end
 
 -- add build rule for object
 function _add_build_for_object(ninjafile, target, sourcekind, sourcefile, objectfile, outputdir)
-    objectfile = _get_relative_unix_path(objectfile, outputdir)
-    sourcefile = _get_relative_unix_path(sourcefile, outputdir)
-    local compflags = compiler.compflags(sourcefile, {target = target})
-    ninjafile:print("build %s: %s %s", objectfile, sourcekind, sourcefile)
+    local compflags = compiler.compflags(_get_relative_unix_path(sourcefile, outputdir), {target = target})
+    ninjafile:print("build %s: %s %s", _get_ninja_path(objectfile, outputdir), sourcekind, _get_ninja_path(sourcefile, outputdir))
     ninjafile:print(" ARGS = %s", os.args(_translate_compflags(compflags, outputdir)))
     ninjafile:print("")
 end
@@ -362,19 +366,21 @@ function _add_build_for_target(ninjafile, target, outputdir)
 
     -- build target
     ninjafile:print("# build target: %s", target:name())
-    local targetfile = _get_relative_unix_path(target:targetfile(), outputdir)
+    local targetfile = _get_ninja_path(target:targetfile(), outputdir)
     ninjafile:print("build %s: phony %s", target:name(), targetfile)
 
     -- build target file
     ninjafile:printf("build %s: %s", targetfile, target:linker():kind())
     local objectfiles = target:objectfiles()
     for _, objectfile in ipairs(objectfiles) do
-        ninjafile:write(" " .. _get_relative_unix_path(objectfile, outputdir))
+        ninjafile:write(" " .. _get_ninja_path(objectfile, outputdir))
     end
     -- merge objects with rule("utils.merge.object")
     for _, sourcebatch in pairs(target:sourcebatches()) do
         if sourcebatch.rulename == "utils.merge.object" then
-            ninjafile:write(" " .. table.concat(sourcebatch.sourcefiles, " "))
+            for _, sourcefile in ipairs(sourcebatch.sourcefiles) do
+                ninjafile:write(" " .. _get_ninja_path(sourcefile, outputdir))
+            end
         end
     end
     local deps = target:get("deps")
@@ -384,7 +390,7 @@ function _add_build_for_target(ninjafile, target, outputdir)
         for _, dep in ipairs(deps) do
             local dep_target = project.target(dep, {namespace = target:namespace()});
             if not dep_target:is_headeronly() then
-                ninjafile:write(" " .. _get_relative_unix_path(dep_target:targetfile(), outputdir))
+                ninjafile:write(" " .. _get_ninja_path(dep_target:targetfile(), outputdir))
             end
         end
     end
@@ -408,7 +414,7 @@ function _add_build_for_generator(ninjafile, outputdir)
     local allfiles = project.allfiles()
     for idx, projectfile in ipairs(allfiles) do
         if not path.is_absolute(projectfile) or projectfile:startswith(os.projectdir()) then
-            local filepath = _get_relative_unix_path(projectfile, outputdir)
+            local filepath = _get_ninja_path(projectfile, outputdir)
             ninjafile:print("  %s %s", filepath, idx < #allfiles and "$" or "")
         end
     end
