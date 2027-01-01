@@ -21,7 +21,6 @@
 -- imports
 import("core.base.option")
 import("core.base.global")
-import("core.base.process")
 import("core.project.config")
 import("core.project.project")
 import("core.package.package")
@@ -54,7 +53,8 @@ function cleanup()
     try
     {
         function ()
-            process.openv(os.programfile(), argv, {stdout = path.join(os.tmpdir(), "cleaner.log"), detach = true}):close()
+            os.execv(os.programfile(), argv, {stdout = path.join(os.tmpdir(), "cleaner.log"),
+                                              detach = true, envs = {XMAKE_PROFILE = ""}})
         end
     }
 end

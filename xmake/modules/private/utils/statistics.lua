@@ -20,7 +20,6 @@
 
 -- imports
 import("core.base.option")
-import("core.base.process")
 import("core.project.config")
 import("core.platform.platform")
 import("utils.ci.is_running", {alias = "ci_is_running"})
@@ -86,7 +85,8 @@ function post()
     try
     {
         function ()
-            process.openv(os.programfile(), argv, {stdout = path.join(os.tmpdir(), projectname .. ".stats.log"), detach = true}):close()
+            os.execv(os.programfile(), argv, {stdout = path.join(os.tmpdir(), projectname .. ".stats.log"),
+                                              detach = true, envs = {XMAKE_PROFILE = ""}})
         end
     }
 
