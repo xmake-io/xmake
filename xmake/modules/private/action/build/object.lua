@@ -56,12 +56,15 @@ function _do_build_file(target, sourcefile, opt)
     -- we also need avoid the problem of not being able to recompile after the objectfile has been deleted
     -- @see https://github.com/xmake-io/xmake/issues/2551#issuecomment-1183922208
     --
+    -- we also need to compare with the start time of the last compilation if it exists, not with its end time,
+    -- because a source or header file may be modified after the compiler has read it, and the object file still has the old code.
+    --
     -- optimization:
     -- we enable time cache to speed up is_changed, because there are a lot of header files in depfiles.
     -- but we cannot cache it in link stage, maybe some objectfiles will be updated.
     -- @see https://github.com/xmake-io/xmake/issues/6089
     local depvalues = {compinst:program(), compflags}
-    local lastmtime = os.isfile(objectfile) and os.mtime(dependfile) or 0
+    local lastmtime = os.isfile(objectfile) and (dependinfo.startmtime or os.mtime(dependfile)) or 0
     if not dryrun and not depend.is_changed(dependinfo, {lastmtime = lastmtime, values = depvalues, timecache = true}) then
         return
     end
@@ -91,8 +94,15 @@ function _do_build_file(target, sourcefile, opt)
     end
     if not dryrun then
 
+        -- get the start time from the build filesystem, its clock may be different from the system clock
+        --
+        -- and the empty depend info forces a rebuild if the compilation is interrupted or fails
+        depend.save({}, dependfile)
+        local startmtime = os.mtime(dependfile)
+
         -- do compile
         dependinfo.files = {}
+        dependinfo.startmtime = startmtime
         assert(compinst:compile(sourcefile, objectfile, {dependinfo = dependinfo, compflags = compflags}))
 
         -- update files and values to the depfiles
@@ -105,10 +115,8 @@ function _do_build_file(target, sourcefile, opt)
         local pcoutputfile = target:pcoutputfile("c")
         if pcxxoutputfile or pcoutputfile then
             -- https://github.com/xmake-io/xmake/issues/3988
-            local extension = path.extension(sourcefile)
-            if (extension:startswith(".h") or extension == ".inl") then
-                build_pch = true
-            end
+            build_pch = objectfile == pcxxoutputfile or objectfile == pcoutputfile or
+                objectfile == target:pcoutputfile("mxx") or objectfile == target:pcoutputfile("m")
         end
         if target:has_sourcekind("cxx") and pcxxoutputfile and not build_pch then
             table.insert(dependinfo.files, pcxxoutputfile)
