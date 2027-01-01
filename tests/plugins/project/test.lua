@@ -131,6 +131,41 @@ function test_compile_commands(t)
     os.tryrm(tempdir)
 end
 
+function test_cmake_export_list(t)
+    if not is_subhost("macosx") then
+        return t:skip("wrong host platform")
+    end
+    local cmake = find_tool("cmake")
+    if not cmake then
+        return t:skip("cmake not found")
+    end
+    local tempdir = os.tmpfile() .. " export list"
+    os.mkdir(tempdir)
+    os.cd(tempdir)
+
+    io.writefile("xmake.lua", [[
+target("foo")
+    set_kind("shared")
+    add_files("foo.c", "foo.export.txt")
+    add_rules("utils.symbols.export_list")
+    add_shflags({"-Xlinker", "-dead_strip"}, {force = true, expand = false})
+]])
+    io.writefile("foo.c", "int visible(void) { return 1; }\nint hidden(void) { return 2; }\n")
+    io.writefile("foo.export.txt", "visible\n")
+
+    -- The export list is generated in the source tree, not CMake's build directory.
+    os.vrunv("xmake", {"project", "-k", "cmake"})
+    os.vrunv(cmake.program, {"-S", ".", "-B", "cmake-build"})
+    os.vrunv(cmake.program, {"--build", "cmake-build"})
+    local library = assert(os.files("build/**/libfoo.dylib")[1])
+    local symbols = os.iorunv("nm", {"-gUj", library})
+    assert(symbols:find("_visible", 1, true))
+    assert(not symbols:find("_hidden", 1, true))
+
+    os.cd(os.scriptdir())
+    os.tryrm(tempdir)
+end
+
 function test_cmake(t)
     local cmake = find_tool("cmake")
     if not cmake then
