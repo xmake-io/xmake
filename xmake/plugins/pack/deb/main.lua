@@ -216,7 +216,7 @@ function _pack_deb(debuild, package)
                 value = value()
             end
             if value ~= nil then
-                dprint("[%s]:  > replace %s -> %s", path.filename(specfile), name, value)
+                dprint("  > replace %s -> %s", name, value)
             end
             if type(value) == "table" then
                 dprint("invalid variable value", value)
