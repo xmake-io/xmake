@@ -58,6 +58,118 @@ function _get_specvars(package)
     return specvars
 end
 
+-- match directory prefix at a path segment boundary and return the suffix
+function _strip_prefix(filepath, prefix)
+    local abs_filepath = path.normalize(path.absolute(filepath))
+    local abs_prefix = path.normalize(path.absolute(prefix))
+    if abs_filepath == abs_prefix then
+        return ""
+    end
+    local sep = abs_prefix:sub(-1) == "/" and "" or "/"
+    if abs_filepath:startswith(abs_prefix .. sep) then
+        return "/" .. abs_filepath:sub(#abs_prefix + #sep + 1)
+    end
+end
+
+-- translate build-machine paths into runtime base + literal suffix
+function _translate_filepath(package, filepath)
+    if filepath == "$PREFIX" then
+        return "$PREFIX", ""
+    elseif filepath:startswith("$PREFIX/") then
+        return "$PREFIX", filepath:sub(#"$PREFIX" + 1)
+    elseif filepath:startswith("$") then
+        return "", filepath
+    end
+    local suffix = _strip_prefix(filepath, package:install_rootdir())
+    if suffix then
+        return "$PREFIX", suffix
+    end
+    suffix = _strip_prefix(filepath, package:sourcedir())
+    if suffix then
+        return "", "." .. suffix
+    end
+    suffix = _strip_prefix(filepath, os.projectdir())
+    if suffix then
+        return "", "." .. suffix
+    end
+    return "", filepath
+end
+
+-- quote a literal shell fragment without allowing any expansion
+function _quote_shell_literal(text)
+    if #text == 0 then
+        return ""
+    end
+    if text:match("^[%w%._%-%/=:]+$") then
+        return text
+    end
+    return "'" .. text:gsub("'", "'\\''") .. "'"
+end
+
+-- quote a (base, literal_suffix) pair for POSIX sh, expanding only trusted $PREFIX base
+function _quote_path_parts(base, suffix)
+    if base == "$PREFIX" then
+        if #suffix == 0 then
+            return "\"$PREFIX\""
+        end
+        return "\"$PREFIX\"" .. _quote_shell_literal(suffix)
+    end
+    if #suffix == 0 then
+        return "''"
+    end
+    return _quote_shell_literal(suffix)
+end
+
+-- translate and shell-quote a path for filesystem commands in __setup__.sh
+function _quote_filepath(package, filepath, extra_suffix)
+    local base, suffix = _translate_filepath(package, filepath)
+    if extra_suffix then
+        if #suffix == 0 then
+            suffix = "/" .. extra_suffix
+        else
+            suffix = path.join(suffix, extra_suffix)
+        end
+    end
+    return _quote_path_parts(base, suffix)
+end
+
+-- quote a command argument for POSIX sh, expanding only standalone $PREFIX
+function _quote_shell_arg(arg)
+    local s = tostring(arg)
+    if #s == 0 then
+        return "''"
+    end
+    local parts = {}
+    local lit = ""
+    local pos = 1
+    while pos <= #s do
+        local startpos, endpos = s:find("$PREFIX", pos, true)
+        if not startpos then
+            lit = lit .. s:sub(pos)
+            break
+        end
+        local nextchar = s:sub(endpos + 1, endpos + 1)
+        if nextchar ~= "" and nextchar:match("^[%w_]$") then
+            -- not a standalone $PREFIX token (e.g. $PREFIX_FOO), keep literal
+            lit = lit .. s:sub(pos, endpos)
+        else
+            if startpos > pos then
+                lit = lit .. s:sub(pos, startpos - 1)
+            end
+            if #lit > 0 then
+                table.insert(parts, _quote_shell_literal(lit))
+                lit = ""
+            end
+            table.insert(parts, "\"$PREFIX\"")
+        end
+        pos = endpos + 1
+    end
+    if #lit > 0 then
+        table.insert(parts, _quote_shell_literal(lit))
+    end
+    return table.concat(parts)
+end
+
 -- write install command
 function _write_installcmd(package, scriptfile, cmd)
     local opt = cmd.opt or {}
@@ -66,34 +178,51 @@ function _write_installcmd(package, scriptfile, cmd)
         local srcfiles = os.files(cmd.srcpath)
         for _, srcfile in ipairs(srcfiles) do
             -- the destination is directory? append the filename
-            local dstfile = cmd.dstpath
-            if #srcfiles > 1 or path.islastsep(dstfile) then
+            local extra_suffix
+            if #srcfiles > 1 or path.islastsep(cmd.dstpath) then
                 if opt.rootdir then
-                    dstfile = path.join(dstfile, path.relative(srcfile, opt.rootdir))
+                    extra_suffix = path.relative(srcfile, opt.rootdir)
                 else
-                    dstfile = path.join(dstfile, path.filename(srcfile))
+                    extra_suffix = path.filename(srcfile)
                 end
             end
-            scriptfile:print("cp -p \"%s\" \"%s\"", srcfile, dstfile)
+            scriptfile:print("cp -p %s %s", _quote_filepath(package, srcfile), _quote_filepath(package, cmd.dstpath, extra_suffix))
         end
     elseif kind == "rm" then
-        local filepath = cmd.filepath
-        scriptfile:print("rm -f \"%s\"", filepath)
+        scriptfile:print("rm -f %s", _quote_filepath(package, cmd.filepath))
     elseif kind == "rmdir" then
-        local dir = cmd.dir
-        scriptfile:print("rm -rf \"%s\"", dir)
+        scriptfile:print("rm -rf %s", _quote_filepath(package, cmd.dir))
     elseif kind == "mv" then
-        local srcpath = cmd.srcpath
-        local dstpath = cmd.dstpath
-        scriptfile:print("mv \"%s\" \"%s\"", srcpath, dstpath)
+        scriptfile:print("mv %s %s", _quote_filepath(package, cmd.srcpath), _quote_filepath(package, cmd.dstpath))
     elseif kind == "cd" then
-        local dir = cmd.dir
-        scriptfile:print("cd \"%s\"", dir)
+        scriptfile:print("cd %s", _quote_filepath(package, cmd.dir))
     elseif kind == "mkdir" then
-        local dir = cmd.dir
-        scriptfile:print("mkdir -p \"%s\"", dir)
+        scriptfile:print("mkdir -p %s", _quote_filepath(package, cmd.dir))
     elseif cmd.program then
-        scriptfile:print("%s", os.args(table.join(cmd.program, cmd.argv)))
+        local parts = {_quote_shell_arg(cmd.program)}
+        for _, arg in ipairs(cmd.argv) do
+            local quoted
+            if path.instance_of(arg) then
+                local base, suffix = _translate_filepath(package, arg:rawstr())
+                quoted = _quote_path_parts(base, suffix)
+            elseif type(arg) == "string" and not arg:startswith("$") then
+                if path.is_absolute(arg) then
+                    local base, suffix = _translate_filepath(package, arg)
+                    quoted = _quote_path_parts(base, suffix)
+                else
+                    local suffix = _strip_prefix(arg, package:install_rootdir())
+                    if suffix then
+                        quoted = _quote_path_parts("$PREFIX", suffix)
+                    else
+                        quoted = _quote_shell_arg(arg)
+                    end
+                end
+            else
+                quoted = _quote_shell_arg(arg)
+            end
+            table.insert(parts, quoted)
+        end
+        scriptfile:print("%s", table.concat(parts, " "))
     end
 end
 
