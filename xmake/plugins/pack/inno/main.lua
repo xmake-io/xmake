@@ -23,6 +23,7 @@ import("lib.detect.find_tool")
 import("private.action.require.impl.packagenv")
 import("private.action.require.impl.install_packages")
 import(".batchcmds")
+import(".xpack")
 
 -- get the iscc (Inno Setup Command-Line Compiler)
 function _get_iscc()
@@ -240,9 +241,11 @@ function _get_specvars(package)
     if not specvars.PACKAGE_COMPANY or specvars.PACKAGE_COMPANY == "" then
         specvars.PACKAGE_COMPANY = package:name()
     end
-    specvars.PACKAGE_VERSION_MAJOR = specvars.PACKAGE_VERSION_MAJOR or "0"
-    specvars.PACKAGE_VERSION_MINOR = specvars.PACKAGE_VERSION_MINOR or "0"
-    specvars.PACKAGE_VERSION_ALTER = specvars.PACKAGE_VERSION_ALTER or "0"
+    local win_version, win_version_parts = xpack.parse_win_version(specvars.PACKAGE_VERSION)
+    specvars.PACKAGE_VERSION_WIN = win_version
+    specvars.PACKAGE_VERSION_MAJOR = specvars.PACKAGE_VERSION_MAJOR or win_version_parts[1]
+    specvars.PACKAGE_VERSION_MINOR = specvars.PACKAGE_VERSION_MINOR or win_version_parts[2]
+    specvars.PACKAGE_VERSION_ALTER = specvars.PACKAGE_VERSION_ALTER or win_version_parts[3]
     specvars.PACKAGE_INNO_APPID = hash.uuid(package:name())
     specvars.PACKAGE_INNO_ARCH = _get_arch(package)
 

@@ -25,6 +25,7 @@ import("lib.detect.find_tool")
 import("private.action.require.impl.packagenv")
 import("private.action.require.impl.install_packages")
 import(".batchcmds")
+import(".xpack")
 
 -- check makensis, we need check some plugins
 function _check_makensis(program)
@@ -188,6 +189,11 @@ end
 -- get specvars
 function _get_specvars(package)
     local specvars = table.clone(package:specvars())
+    local win_version, win_version_parts = xpack.parse_win_version(specvars.PACKAGE_VERSION)
+    specvars.PACKAGE_VERSION_WIN = win_version
+    specvars.PACKAGE_VERSION_MAJOR = specvars.PACKAGE_VERSION_MAJOR or win_version_parts[1]
+    specvars.PACKAGE_VERSION_MINOR = specvars.PACKAGE_VERSION_MINOR or win_version_parts[2]
+    specvars.PACKAGE_VERSION_ALTER = specvars.PACKAGE_VERSION_ALTER or win_version_parts[3]
     specvars.PACKAGE_WORKDIR = path.absolute(os.projectdir())
     specvars.PACKAGE_BINDIR = _translate_filepath(package, package:bindir())
     specvars.PACKAGE_OUTPUTFILE = path.absolute(package:outputfile())
