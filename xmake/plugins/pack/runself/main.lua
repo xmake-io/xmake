@@ -58,6 +58,39 @@ function _get_specvars(package)
     return specvars
 end
 
+-- replace directory prefix with a runtime path at a path segment boundary
+function _replace_prefix(filepath, prefix, replacement)
+    local abs_filepath = path.normalize(path.absolute(filepath))
+    local abs_prefix = path.normalize(path.absolute(prefix))
+    if abs_filepath == abs_prefix then
+        return replacement
+    end
+    local sep = abs_prefix:sub(-1) == "/" and "" or "/"
+    if abs_filepath:startswith(abs_prefix .. sep) then
+        return replacement .. "/" .. abs_filepath:sub(#abs_prefix + #sep + 1)
+    end
+end
+
+-- translate build-machine paths into runtime paths for __setup__.sh
+function _translate_filepath(package, filepath)
+    if filepath:startswith("$") then
+        return filepath
+    end
+    local translated = _replace_prefix(filepath, package:install_rootdir(), "$PREFIX")
+    if translated then
+        return translated
+    end
+    translated = _replace_prefix(filepath, package:sourcedir(), ".")
+    if translated then
+        return translated
+    end
+    translated = _replace_prefix(filepath, os.projectdir(), ".")
+    if translated then
+        return translated
+    end
+    return filepath
+end
+
 -- write install command
 function _write_installcmd(package, scriptfile, cmd)
     local opt = cmd.opt or {}
@@ -66,34 +99,57 @@ function _write_installcmd(package, scriptfile, cmd)
         local srcfiles = os.files(cmd.srcpath)
         for _, srcfile in ipairs(srcfiles) do
             -- the destination is directory? append the filename
-            local dstfile = cmd.dstpath
-            if #srcfiles > 1 or path.islastsep(dstfile) then
+            local dstfile = _translate_filepath(package, cmd.dstpath)
+            if #srcfiles > 1 or path.islastsep(cmd.dstpath) then
                 if opt.rootdir then
                     dstfile = path.join(dstfile, path.relative(srcfile, opt.rootdir))
                 else
                     dstfile = path.join(dstfile, path.filename(srcfile))
                 end
             end
-            scriptfile:print("cp -p \"%s\" \"%s\"", srcfile, dstfile)
+            scriptfile:print("cp -p \"%s\" \"%s\"", _translate_filepath(package, srcfile), dstfile)
         end
     elseif kind == "rm" then
-        local filepath = cmd.filepath
+        local filepath = _translate_filepath(package, cmd.filepath)
         scriptfile:print("rm -f \"%s\"", filepath)
     elseif kind == "rmdir" then
-        local dir = cmd.dir
+        local dir = _translate_filepath(package, cmd.dir)
         scriptfile:print("rm -rf \"%s\"", dir)
     elseif kind == "mv" then
-        local srcpath = cmd.srcpath
-        local dstpath = cmd.dstpath
+        local srcpath = _translate_filepath(package, cmd.srcpath)
+        local dstpath = _translate_filepath(package, cmd.dstpath)
         scriptfile:print("mv \"%s\" \"%s\"", srcpath, dstpath)
     elseif kind == "cd" then
-        local dir = cmd.dir
+        local dir = _translate_filepath(package, cmd.dir)
         scriptfile:print("cd \"%s\"", dir)
     elseif kind == "mkdir" then
-        local dir = cmd.dir
+        local dir = _translate_filepath(package, cmd.dir)
         scriptfile:print("mkdir -p \"%s\"", dir)
     elseif cmd.program then
-        scriptfile:print("%s", os.args(table.join(cmd.program, cmd.argv)))
+        local argv = {}
+        for _, arg in ipairs(cmd.argv) do
+            if path.instance_of(arg) then
+                arg = arg:clone():set(_translate_filepath(package, arg:rawstr())):str()
+            elseif type(arg) == "string" and not arg:startswith("$") then
+                if path.is_absolute(arg) then
+                    arg = _translate_filepath(package, arg)
+                else
+                    arg = _replace_prefix(arg, package:install_rootdir(), "$PREFIX") or arg
+                end
+            end
+            table.insert(argv, arg)
+        end
+        -- quote $PREFIX args so PREFIX with spaces is not word-split by /bin/sh
+        local parts = {}
+        for _, arg in ipairs(table.join(cmd.program, argv)) do
+            if type(arg) == "string" and arg:find("$PREFIX", 1, true) then
+                local escaped = arg:gsub("([\\`\"])", "\\%1")
+                table.insert(parts, "\"" .. escaped .. "\"")
+            else
+                table.insert(parts, os.args(arg))
+            end
+        end
+        scriptfile:print("%s", table.concat(parts, " "))
     end
 end
 
