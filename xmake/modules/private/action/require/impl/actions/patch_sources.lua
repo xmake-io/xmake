@@ -87,7 +87,7 @@ function _patch(package, patchinfo)
             if os.isfile(patch_url) then
                 os.cp(patch_url, patch_file)
             else
-                local scriptdir = package:scriptdir()
+                local scriptdir = patchinfo.scriptdir or package:scriptdir()
                 if scriptdir and os.isfile(path.join(scriptdir, patch_url)) then
                     os.cp(path.join(scriptdir, patch_url), patch_file)
                 else

@@ -1,0 +1,5 @@
+--- a/input.txt
++++ b/input.txt
+@@ -1 +1 @@
+-original
++base
