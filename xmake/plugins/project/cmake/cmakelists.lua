@@ -122,11 +122,15 @@ end
 
 -- get relative unix path to the cmake path
 -- @see https://github.com/xmake-io/xmake/issues/2026
-function _get_relative_unix_path_to_cmake(filepath, outputdir)
+function _get_relative_unix_path_to_cmake(filepath, outputdir, opt)
     filepath = _translate_path(filepath, outputdir)
     filepath = path.unix(path.translate(filepath))
     if filepath and not path.is_absolute(filepath) then
         filepath = "${CMAKE_SOURCE_DIR}/" .. filepath
+    end
+    -- SHELL: splits the path after CMAKE_SOURCE_DIR has been expanded.
+    if opt and opt.quote then
+        return '"' .. filepath .. '"'
     end
     return os.args(filepath)
 end
@@ -313,11 +317,20 @@ end
 
 -- get flags from target
 -- @see https://github.com/xmake-io/xmake/issues/3594
-function _get_flags_from_target(target, flagkind)
+function _get_flags_from_target(target, flagkind, outputdir)
     local results = {}
     local flags = _get_configs_from_target(target, flagkind)
     for _, flag in ipairs(flags) do
         local tools = target:extraconf(flagkind, flag, "tools")
+        -- Keep grouped linker options together for SHELL: before checking tool prefixes.
+        if outputdir and type(flag) == "table" and not path.instance_of(flag) then
+            -- @see https://github.com/xmake-io/xmake/issues/5253
+            if flag[1] == "-Wl,-exported_symbols_list" and #flag == 2 then
+                flag = flag[1] .. " " .. _get_relative_unix_path_to_cmake(flag[2], outputdir, {quote = true})
+            else
+                flag = os.args(flag)
+            end
+        end
         if not flag:find("::", 1, true) and tools then
             for _, toolname in ipairs(tools) do
                 table.insert(results, toolname .. "::" .. flag)
@@ -1170,8 +1183,8 @@ end
 
 -- add target link options
 function _add_target_link_options(cmakelists, target, outputdir)
-    local ldflags = _get_flags_from_target(target, "ldflags")
-    local shflags = _get_flags_from_target(target, "shflags")
+    local ldflags = _get_flags_from_target(target, "ldflags", outputdir)
+    local shflags = _get_flags_from_target(target, "shflags", outputdir)
     local toolnames = hashset.new()
     local function _add_target_link_options_for_linker(toolname)
         if #ldflags > 0 or #shflags > 0 then
