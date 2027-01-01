@@ -91,6 +91,54 @@ function _translate_filepath(package, filepath)
     return filepath
 end
 
+-- quote a literal shell fragment without allowing any expansion
+function _quote_shell_literal(text)
+    if #text == 0 then
+        return ""
+    end
+    if text:match("^[%w%._%-%/=:]+$") then
+        return text
+    end
+    return "'" .. text:gsub("'", "'\\''") .. "'"
+end
+
+-- quote a command argument for POSIX sh, expanding only standalone $PREFIX
+function _quote_shell_arg(arg)
+    local s = tostring(arg)
+    if #s == 0 then
+        return "''"
+    end
+    local parts = {}
+    local lit = ""
+    local pos = 1
+    while pos <= #s do
+        local startpos, endpos = s:find("$PREFIX", pos, true)
+        if not startpos then
+            lit = lit .. s:sub(pos)
+            break
+        end
+        local nextchar = s:sub(endpos + 1, endpos + 1)
+        if nextchar ~= "" and nextchar:match("^[%w_]$") then
+            -- not a standalone $PREFIX token (e.g. $PREFIX_FOO), keep literal
+            lit = lit .. s:sub(pos, endpos)
+        else
+            if startpos > pos then
+                lit = lit .. s:sub(pos, startpos - 1)
+            end
+            if #lit > 0 then
+                table.insert(parts, _quote_shell_literal(lit))
+                lit = ""
+            end
+            table.insert(parts, "\"$PREFIX\"")
+        end
+        pos = endpos + 1
+    end
+    if #lit > 0 then
+        table.insert(parts, _quote_shell_literal(lit))
+    end
+    return table.concat(parts)
+end
+
 -- write install command
 function _write_installcmd(package, scriptfile, cmd)
     local opt = cmd.opt or {}
@@ -139,15 +187,9 @@ function _write_installcmd(package, scriptfile, cmd)
             end
             table.insert(argv, arg)
         end
-        -- quote $PREFIX args so PREFIX with spaces is not word-split by /bin/sh
         local parts = {}
         for _, arg in ipairs(table.join(cmd.program, argv)) do
-            if type(arg) == "string" and arg:find("$PREFIX", 1, true) then
-                local escaped = arg:gsub("([\\`\"])", "\\%1")
-                table.insert(parts, "\"" .. escaped .. "\"")
-            else
-                table.insert(parts, os.args(arg))
-            end
+            table.insert(parts, _quote_shell_arg(arg))
         end
         scriptfile:print("%s", table.concat(parts, " "))
     end

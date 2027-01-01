@@ -1,2 +1,2 @@
 #!/bin/sh
-PREFIX="${PREFIX:-/usr/local}"
+export PREFIX="${PREFIX:-/usr/local}"
