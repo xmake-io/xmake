@@ -338,9 +338,12 @@ function _add_toolchains(makefile, outputdir)
     local project_targets = target_utils.get_project_targets()
     for targetname, target in pairs(project_targets) do
         if not _phony_or_headeronly(target) then
-            local program = _get_program_from_target(target, target:linker():kind())
-            if program then
-                makefile:print("%s_%s=%s", targetname, target:linker():kind():upper(), program)
+            if not target:is_object() then
+                local linkerkind = target:linker():kind()
+                local program = _get_program_from_target(target, linkerkind)
+                if program then
+                    makefile:print("%s_%s=%s", targetname, linkerkind:upper(), program)
+                end
             end
             for _, sourcebatch in pairs(target:sourcebatches()) do
                 local sourcekind = sourcebatch.sourcekind
@@ -373,7 +376,9 @@ function _add_flags(makefile, targetflags, outputdir)
                     targetflags[targetname .. '_' .. sourcekind:upper()] = sourceflags
                 end
             end
-            makefile:print("%s_%sFLAGS=%s", targetname, target:linker():kind():upper(), os.args(_translate_flags(target:linkflags(), outputdir)))
+            if not target:is_object() then
+                makefile:print("%s_%sFLAGS=%s", targetname, target:linker():kind():upper(), os.args(_translate_flags(target:linkflags(), outputdir)))
+            end
         end
     end
     makefile:print("")
@@ -465,12 +470,17 @@ function _add_build_objects(makefile, target, sourcekind, sourcebatch, sourcefla
 end
 
 -- add build phony
-function _add_build_phony(makefile, target)
+function _add_build_phony(makefile, target, outputdir)
 
     -- make dependence for the dependent targets
     makefile:printf("%s:", target:name())
     for _, dep in ipairs(target:get("deps")) do
         makefile:write(" " .. dep)
+    end
+    if target:is_object() then
+        for _, objectfile in ipairs(target:objectfiles()) do
+            makefile:write(" " .. _get_relative_unix_path(objectfile, outputdir))
+        end
     end
     makefile:print("")
 end
@@ -510,19 +520,8 @@ function _add_build_custom_commands_after(makefile, target, outputdir)
     end
 end
 
--- add build target
-function _add_build_target(makefile, target, targetflags, outputdir)
-
-    -- https://github.com/xmake-io/xmake/issues/2337
-    target:data_set("plugin.project.kind", "makefile")
-
-    -- add custom commands before building target
-    local precmds_label = _add_build_custom_commands_before(makefile, target, outputdir)
-
-    -- is phony target?
-    if _phony_or_headeronly(target) then
-        return _add_build_phony(makefile, target)
-    end
+-- add the link rule for a target with an output file
+function _add_build_link(makefile, target, outputdir, precmds_label)
 
     -- make head
     local targetfile = _get_relative_unix_path(target:targetfile(), outputdir)
@@ -544,11 +543,23 @@ function _add_build_target(makefile, target, targetflags, outputdir)
         makefile:printf(" %s", precmds_label)
     end
 
-    -- make dependence for the dependent targets
-    for _, depname in ipairs(target:get("deps")) do
-        local dep = project.target(depname, {namespace = target:namespace()})
-        makefile:write(" " .. (_phony_or_headeronly(dep) and depname or _get_relative_unix_path(dep:targetfile(), outputdir)))
+    -- target:objectfiles() includes the objects of object dependencies.
+    -- Keep their other prerequisites without forcing a relink via a phony target.
+    local seen = {}
+    local function _add_deps(t)
+        for _, depname in ipairs(t:get("deps")) do
+            local dep = t:dep(depname)
+            if not seen[dep] then
+                seen[dep] = true
+                if dep:is_object() then
+                    _add_deps(dep)
+                else
+                    makefile:write(" " .. (_phony_or_headeronly(dep) and depname or _get_relative_unix_path(dep:targetfile(), outputdir)))
+                end
+            end
+        end
     end
+    _add_deps(target)
 
     -- make dependence for objects
     local objectfiles = target:objectfiles()
@@ -599,6 +610,25 @@ function _add_build_target(makefile, target, targetflags, outputdir)
     makefile:print("\t%s", _get_cmd_echo(string.format("linking.$(mode) %s", path.filename(targetfile))))
     makefile:print("\t%s", _get_cmd_mkdir(path.directory(targetfile)))
     makefile:writef("\t$(VV)%s\n", command)
+end
+
+-- add build target
+function _add_build_target(makefile, target, targetflags, outputdir)
+
+    -- https://github.com/xmake-io/xmake/issues/2337
+    target:data_set("plugin.project.kind", "makefile")
+
+    -- add custom commands before building target
+    local precmds_label = _add_build_custom_commands_before(makefile, target, outputdir)
+
+    -- Object targets compile sources but have no file to link.
+    if _phony_or_headeronly(target) then
+        return _add_build_phony(makefile, target, outputdir)
+    elseif target:is_object() then
+        _add_build_phony(makefile, target, outputdir)
+    else
+        _add_build_link(makefile, target, outputdir, precmds_label)
+    end
 
     -- add custom commands after building target
     _add_build_custom_commands_after(makefile, target, outputdir)
@@ -661,9 +691,12 @@ function _add_clean_target(makefile, target, outputdir)
     end
     makefile:print("")
     if not _phony_or_headeronly(target) then
-        _add_remove_files(makefile, target:targetfile(), outputdir)
-        _add_remove_files(makefile, target:symbolfile(), outputdir)
-        _add_remove_files(makefile, target:objectfiles(), outputdir)
+        if not target:is_object() then
+            _add_remove_files(makefile, target:targetfile(), outputdir)
+            _add_remove_files(makefile, target:symbolfile(), outputdir)
+        end
+        -- Only remove objects built by this target, not objects supplied as link inputs.
+        _add_remove_files(makefile, table.orderkeys(target:data("makefile.handled_objects") or {}), outputdir)
     end
     makefile:print("")
 end

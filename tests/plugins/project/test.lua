@@ -158,3 +158,43 @@ function test_cmake(t)
     os.cd(os.scriptdir())
     os.tryrm(tempdir)
 end
+
+function test_makefile_object(t)
+    local tempdir = os.tmpfile()
+    local fixture = path.join(os.scriptdir(), "..", "..", "projects", "other", "object_only")
+    os.mkdir(tempdir)
+    os.cp(path.join(fixture, "src"), tempdir)
+    -- Also exercise a static library reached through an object dependency.
+    local project = io.readfile(path.join(fixture, "xmake.lua"))
+    io.writefile(path.join(tempdir, "xmake.lua"), project .. [[
+
+target("driver")
+    set_kind("object")
+    add_deps("foo")
+    add_files("src/main.cpp")
+
+target("app")
+    set_kind("binary")
+    add_deps("driver")
+    add_rules("c++")
+]])
+    local opt = {curdir = tempdir}
+    os.vrunv(os.programfile(), {"project", "-k", "makefile"}, opt)
+
+    -- bar compiles foo.cpp without linking it.
+    local contents = io.readfile(path.join(tempdir, "makefile"))
+    local objectfile = contents:match("\nbar:[ \t]+([^\r\n]+)")
+    t:require(objectfile and objectfile:find("foo.cpp", 1, true))
+    local make = not is_subhost("windows") and find_tool("make")
+    if make then
+        os.vrunv(make.program, {"bar"}, opt)
+        t:require(os.isfile(path.join(tempdir, objectfile)))
+        os.vrunv(make.program, {"app"}, opt)
+        local output = os.iorunv(make.program, {"app"}, opt)
+        t:require_not(output:find("compiling.", 1, true))
+        t:require_not(output:find("linking.", 1, true))
+        os.vrunv(make.program, {"clean"}, opt)
+        t:require_not(os.isfile(path.join(tempdir, objectfile)))
+    end
+    os.tryrm(tempdir)
+end
