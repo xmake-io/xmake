@@ -523,6 +523,7 @@ function get_tests()
                     local target_new = target:clone()
                     local scriptdir = target:scriptdir()
                     target_new:name_set(target:name() .. "_" .. name)
+                    target_new:data_set("test.parent", target:fullname())
                     for _, file in ipairs(extra.files) do
                         local file = path.absolute(file, scriptdir)
                         file = path.relative(file, os.projectdir())

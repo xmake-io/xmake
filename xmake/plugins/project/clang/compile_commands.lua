@@ -209,9 +209,7 @@ function _make_arguments(jsonfile, arguments, opt)
     -- remove repeat
     -- this is because some rules will repeatedly bind the same sourcekind, e.g. `rule("c++.build.modules.builder")`
     local key = hash.uuid(os.args(arguments_escape) .. sourcefile)
-    local map = _g.map or {}
-    _g.map = map
-    if map[key] then
+    if _g.map[key] then
         return
     end
 
@@ -230,7 +228,7 @@ function _make_arguments(jsonfile, arguments, opt)
 
     -- clear first line marks
     _g.firstline = false
-    map[key] = true
+    _g.map[key] = true
 end
 
 -- add target custom commands
@@ -314,6 +312,7 @@ end
 function _add_targets(jsonfile)
     jsonfile:print("[")
     _g.firstline = true
+    _g.map = {}
 
     local project_targets = target_utils.get_project_targets()
     for _, target in pairs(project_targets) do
@@ -322,8 +321,11 @@ function _add_targets(jsonfile)
         end
     end
     -- https://github.com/xmake-io/xmake/issues/4750
+    local targetname = option.get("target")
     for _, target in ipairs(_get_test_targets()) do
-        _add_target(jsonfile, target)
+        if not targetname or target:fullname() == targetname or target:data("test.parent") == targetname then
+            _add_target(jsonfile, target)
+        end
     end
     jsonfile:print("]")
 end
