@@ -1093,11 +1093,9 @@ function _load_package(packagename, requireinfo, opt)
         _inherit_parent_configs(requireinfo, package, opt.parentinfo)
     end
 
-    -- finish requireinfo
-    _finish_requireinfo(requireinfo, package)
-
-    -- save require info
+    -- bind the merged requireinfo before resolving platform-specific defaults for host packages
     package:requireinfo_set(requireinfo)
+    _finish_requireinfo(requireinfo, package)
 
     -- only load toolchain package and its deps
     if opt.toolchain then
