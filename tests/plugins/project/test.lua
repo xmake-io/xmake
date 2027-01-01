@@ -158,3 +158,38 @@ function test_cmake(t)
     os.cd(os.scriptdir())
     os.tryrm(tempdir)
 end
+
+function test_cmake_path_with_spaces(t)
+    local cmake = find_tool("cmake")
+    if not cmake then
+        return t:skip("cmake not found")
+    end
+    local tempdir = os.tmpfile()
+    os.mkdir(tempdir)
+    os.cd(tempdir)
+
+    -- create project
+    io.writefile("xmake.lua", [[
+target("test")
+    set_kind("binary")
+    add_files("my src/main.c")
+    add_includedirs("my include")
+    set_pcheader("my include/test.h")
+]])
+    io.writefile("my include/test.h", "#define TEST_EXIT_CODE 0\n")
+    io.writefile("my src/main.c", [[
+#include "test.h"
+int main(int argc, char** argv) {
+    return TEST_EXIT_CODE;
+}
+]])
+
+    -- generate CMakeLists.txt and build it
+    os.vrunv("xmake", {"project", "-k", "cmake"})
+    os.vrunv(cmake.program, {"-S", ".", "-B", "build"})
+    os.vrunv(cmake.program, {"--build", "build"})
+
+    -- clean up
+    os.cd(os.scriptdir())
+    os.tryrm(tempdir)
+end
