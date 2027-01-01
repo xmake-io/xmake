@@ -1355,17 +1355,28 @@ function project.requireconfs_str()
             requireconfs_extra = requireconfs_extra and table.wrap(requireconfs_extra) or {}
             for _, require_str in ipairs(table.wrap(requires_str)) do
                 if not require_str:find("::", 1, true) then
-                    local packagename, packageversion = package_utils.parse_requirestr(require_str)
+                    local packagename, packageversion, _, packageconfigs, has_version =
+                        package_utils.parse_requirestr(require_str)
+                    -- strip the label suffix, e.g. add_requires("zlib~debug")
+                    packagename = packagename:gsub("~.*$", "")
                     local requireconf_str = "**." .. packagename
                     local requireconf_extra = table.clone(requires_extra[require_str])
-                    if requireconf_extra then
+
+                    local explicit_version = requireconf_extra and requireconf_extra.version or nil
+                    if not explicit_version and has_version then
+                        explicit_version = packageversion
+                    end
+                    if requireconf_extra or packageconfigs or explicit_version then
+                        requireconf_extra = requireconf_extra or {}
                         requireconf_extra.configs = table.clone(requireconf_extra.configs) or {}
-                    end
-                    if packageversion then
-                        requireconf_extra = requireconf_extra or {configs = {}}
-                        requireconf_extra.version = packageversion
-                    end
-                    if requireconf_extra then
+                        -- merge inline configs into the synthetic requireconf, e.g.
+                        -- add_requires("foo[my_option] 1.0.0")
+                        if packageconfigs then
+                            for k, v in pairs(packageconfigs) do
+                                requireconf_extra.configs[k] = v
+                            end
+                        end
+                        requireconf_extra.version = explicit_version
                         requireconf_extra.override = true
                         table.insert(requireconfs_str, requireconf_str)
                         requireconfs_extra[requireconf_str] = requireconf_extra
