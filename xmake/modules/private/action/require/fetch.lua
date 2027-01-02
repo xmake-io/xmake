@@ -80,8 +80,24 @@ function main(requires_raw)
                 table.join2(flags, linker.map_flags("binary", {"cxx"}, "linkdir", fetchinfo.linkdirs))
                 table.join2(flags, linker.map_flags("binary", {"cxx"}, "link", fetchinfo.links))
                 table.join2(flags, linker.map_flags("binary", {"cxx"}, "syslink", fetchinfo.syslinks))
+                -- split flag group, e.g. "-s USE_PTHREADS=1" => {"-s", "USE_PTHREADS=1"}
                 for _, ldflag in ipairs(fetchinfo.ldflags) do
-                    table.insert(flags, ldflags)
+                    if type(ldflag) == "string" then
+                        local flag = ldflag:trim()
+                        if #flag > 0 then
+                            if flag:find(" ", 1, true) then
+                                table.join2(flags, os.argv(flag))
+                            else
+                                table.insert(flags, flag)
+                            end
+                        end
+                    else
+                        -- may be a table group? e.g. {"-Xlinker", "--export-dynamic"}
+                        if #ldflag > 0 then
+                            table.wrap_unlock(ldflag)
+                            table.join2(flags, ldflag)
+                        end
+                    end
                 end
             end
         end
