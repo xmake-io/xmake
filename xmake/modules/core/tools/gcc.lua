@@ -150,9 +150,22 @@ end
 -- @see https://github.com/xmake-io/xmake/issues/7997
 --
 function _get_pchhash(cppfile)
-    local cppdata = io.readfile(cppfile, {encoding = "binary"})
-    local pos = cppdata:find("#pragma GCC pch_preprocess \"", 1, true)
-    local gchfile = pos and cppdata:match("\"([^\n]+)\"", pos)
+    local gchfile
+    local pragma = "#pragma GCC pch_preprocess \""
+    -- we read it in chunks, because the preprocessed file may be very large
+    local file = io.open(cppfile, "rb")
+    local left = file:size()
+    local data = ""
+    while left > 0 and not gchfile do
+        local size = math.min(left, 65536)
+        data = data .. file:read(size)
+        left = left - size
+        local pos = data:find(pragma, 1, true)
+        gchfile = pos and data:match("\"([^\n]+)\"", pos)
+        -- the pragma may be split between two chunks
+        data = data:sub(pos or -#pragma)
+    end
+    file:close()
     if gchfile and os.isfile(gchfile) then
         -- the saved hash is outdated if .gch has been rebuilt without the build cache
         local hashfile = gchfile .. ".hash"
