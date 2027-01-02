@@ -68,3 +68,38 @@ function test_msvc_cache(t)
     local pchfile = os.files("build/.objs/main/windows/**.pch")[1]
     assert(pchfile and os.isfile(pchfile), "precompiled header was not rebuilt when its object came from the cache")
 end
+
+-- @see https://github.com/xmake-io/xmake/issues/7997
+function test_gcc_cache(t)
+    if not is_host("linux") then
+        return t:skip("wrong host platform")
+    end
+
+    local gcc = toolchain.load("gcc", {plat = os.host(), arch = os.arch()})
+    if not gcc or not gcc:check() then
+        return t:skip("gcc not found")
+    end
+
+    local projectdir = os.tmpfile() .. ".dir"
+    os.cp("src", projectdir .. "/")
+    os.cp("*.cpp", projectdir .. "/")
+    os.cp("xmake.lua", projectdir .. "/")
+    os.cd(projectdir)
+    io.writefile("src/main.cpp", [[int main() { printf("%d\n", value()); return 0; }]])
+
+    -- we only change the header which is included by the precompiled header
+    local function build(value)
+        io.writefile("src/header2.h", string.format("#pragma once\ninline int value() { return %d; }\n", value))
+        local outdata = os.iorun("xmake -vD")
+        t:are_equal(os.iorun("xmake run"):trim(), tostring(value))
+        os.sleep(1000)
+        return outdata:match("cache hit rate: (%d+)%%")
+    end
+    os.exec("xmake f -c -D -y --toolchain=gcc --policies=build.ccache --ccachedir=cache")
+    build(1)
+    build(2)
+    t:are_equal(build(1), "100")
+
+    os.cd("-")
+    os.tryrm(projectdir)
+end

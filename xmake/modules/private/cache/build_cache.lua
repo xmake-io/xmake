@@ -116,6 +116,10 @@ function cachekey(program, cppinfo, envs)
         end
     end
     table.insert(items, hash.xxhash128(cppfile))
+    -- the preprocessed file may only refer to the precompiled header
+    if cppinfo.pchhash then
+        table.insert(items, cppinfo.pchhash)
+    end
     if envs then
         local basename = path.basename(program)
         if basename == "cl" then
