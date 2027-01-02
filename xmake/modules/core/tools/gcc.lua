@@ -142,6 +142,40 @@ function _get_cppfile(sourcefile, objectfile)
     return path.join(path.directory(objectfile), "__cpp_" .. path.basename(objectfile) .. path.extension(sourcefile))
 end
 
+-- get the hash of the precompiled header which is used by the preprocessed file of gcc
+--
+-- with `-fpch-preprocess`, gcc only writes `#pragma GCC pch_preprocess "xxx.gch"` to it instead of the header text,
+-- so the build cache also needs this hash to know whether the header has been changed.
+--
+-- @see https://github.com/xmake-io/xmake/issues/7997
+--
+function _get_pchhash(cppfile)
+    local gchfile
+    local pragma = "#pragma GCC pch_preprocess \""
+    -- we read it in chunks, because the preprocessed file may be very large
+    local file = io.open(cppfile, "rb")
+    local left = file:size()
+    local data = ""
+    while left > 0 and not gchfile do
+        local size = math.min(left, 65536)
+        data = data .. file:read(size)
+        left = left - size
+        local pos = data:find(pragma, 1, true)
+        gchfile = pos and data:match("\"([^\n]+)\"", pos)
+        -- the pragma may be split between two chunks
+        data = data:sub(pos or -#pragma)
+    end
+    file:close()
+    if gchfile and os.isfile(gchfile) then
+        -- the saved hash is outdated if .gch has been rebuilt without the build cache
+        local hashfile = gchfile .. ".hash"
+        if os.isfile(hashfile) and os.mtime(hashfile) >= os.mtime(gchfile) then
+            return io.readfile(hashfile)
+        end
+        return hash.xxhash128(gchfile)
+    end
+end
+
 -- do preprocess
 function _preprocess(program, argv, opt)
 
@@ -218,8 +252,8 @@ function _preprocess(program, argv, opt)
     local sourcefile = argv[#argv]
     assert(objectfile and sourcefile, "%s: iorunv(%s): invalid arguments!", self, program)
 
-    -- is precompiled header?
-    if objectfile:endswith(".gch") or objectfile:endswith(".pch") then
+    -- is precompiled header? we only preprocess it to get its hash
+    if not opt.pchhash and (objectfile:endswith(".gch") or objectfile:endswith(".pch")) then
         return
     end
 
@@ -255,7 +289,7 @@ function _preprocess(program, argv, opt)
     --
     -- @see https://github.com/xmake-io/xmake/issues/5858
     -- https://musescore.org/en/node/182331
-    if is_gcc then
+    if is_gcc and not opt.pchhash then
         table.insert(cppflags, "-fpch-preprocess")
     end
     table.insert(cppflags, "-o")
@@ -284,7 +318,7 @@ function _preprocess(program, argv, opt)
             cppflags = winos.cmdargv(cppflags, {escape = true})
         end
         local outdata, errdata = os.iorunv(program, cppflags, opt)
-        return {outdata = outdata, errdata = errdata,
+        return {outdata = outdata, errdata = errdata, pchhash = is_gcc and _get_pchhash(cppfile) or nil,
                 sourcefile = sourcefile, objectfile = objectfile, cppfile = cppfile, cppflags = flags}
     end}
     if not cppinfo then
@@ -294,6 +328,16 @@ function _preprocess(program, argv, opt)
         end
     end
     return cppinfo
+end
+
+-- calculate the hash of the precompiled header text
+function _calc_pchhash(self, program, argv, opt)
+    local cppinfo = _preprocess(program, argv, {envs = self:runenvs(), tool = self, shell = opt.shell, pchhash = true})
+    if cppinfo then
+        local pchhash = hash.xxhash128(cppinfo.cppfile)
+        os.tryrm(cppinfo.cppfile)
+        return pchhash
+    end
 end
 
 -- compile preprocessed file
@@ -337,9 +381,22 @@ function _compile(self, sourcefile, objectfile, compflags, opt)
     end
     if cppinfo then
         return cppinfo.outdata, cppinfo.errdata
-    else
-        return _compile_fallback()
     end
+
+    -- save the hash of the header text next to .gch for the build cache,
+    -- because gcc does not generate the same .gch again for the same header.
+    --
+    -- we don't save it if the header has been modified while compiling it.
+    local is_gch = objectfile:endswith(".gch")
+    if is_gch then
+        os.tryrm(objectfile .. ".hash")
+    end
+    local pchhash = is_gch and build_cache.is_enabled(opt.target) and _calc_pchhash(self, program, argv, opt)
+    local outdata, errdata = _compile_fallback()
+    if pchhash and pchhash == _calc_pchhash(self, program, argv, opt) then
+        io.writefile(objectfile .. ".hash", pchhash)
+    end
+    return outdata, errdata
 end
 
 -- remove "-include xxx.h" and "-include-pch xxx.pch"
