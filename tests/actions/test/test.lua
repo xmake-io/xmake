@@ -24,6 +24,14 @@ function test_basic(t)
     os.exec("xmake test")
 end
 
+-- a batch of timed-out tests must not break the process poller when they are
+-- killed concurrently (windows only bug).
+-- @see https://github.com/xmake-io/xmake/issues/5458
+function test_timeout_parallel(t)
+    local out = os.iorunv("xmake", {"test", "test_timeout_parallel/*"})
+    t:require(not out:find("wait events in poller failed", 1, true))
+end
+
 function test_default_all_and_policy(t)
     _with_temp_project(function ()
         os.mkdir("src")

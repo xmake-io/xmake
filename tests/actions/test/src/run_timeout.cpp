@@ -8,7 +8,7 @@ int main(int argc, char** argv) {
 #ifdef _MSC_VER
     Sleep(10 * 1000);
 #else
-    usleep(10 * 100 * 1000);
+    usleep(10 * 1000 * 1000);
 #endif
     return 0;
 }
