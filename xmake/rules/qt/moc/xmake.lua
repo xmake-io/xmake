@@ -63,18 +63,7 @@ rule("qt.moc")
             return
         end
 
-        -- get c++ source file for moc
-        --
-        -- add_files("mainwindow.h") -> moc_MainWindow.cpp
-        -- add_files("mainwindow.cpp", {rules = "qt.moc"}) -> mainwindow.moc, @see https://github.com/xmake-io/xmake/issues/750
-        --
-        local basename = path.basename(sourcefile)
-        local filename_moc = "moc_" .. basename .. ".cpp"
-        if sourcefile:endswith(".cpp") then
-            filename_moc = basename .. ".moc"
-        end
-        -- we need to retain the file directory structure, @see https://github.com/xmake-io/xmake/issues/2343
-        local sourcefile_moc = target:autogenfile(path.join(path.directory(sourcefile), filename_moc))
+        local sourcefile_moc = utils.get_mocfile(target, sourcefile)
 
         -- add objectfile
         local objectfile = target:objectfile(sourcefile_moc)
