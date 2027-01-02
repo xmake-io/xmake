@@ -25,9 +25,10 @@ rule("platform.wasm.installfiles")
             return
         end
         local targetfile = target:targetfile()
-        target:add("installfiles", targetfile:gsub("%.html", ".js"), { prefixdir = "bin" })
-        target:add("installfiles", targetfile:gsub("%.html", ".mem"), { prefixdir = "bin" })
-        target:add("installfiles", targetfile:gsub("%.html", ".mjs"), { prefixdir = "bin" })
-        target:add("installfiles", targetfile:gsub("%.html", ".wasm"), { prefixdir = "bin" })
+        -- xpack resolves its bindir later, separately for each package.
+        for _, extension in ipairs({".js", ".mem", ".mjs", ".wasm"}) do
+            local sidecar = targetfile:gsub("%.html", extension)
+            target:add("installfiles", sidecar, {prefixdir = "bin", _wasm_sidecar = true})
+        end
     end)
 
