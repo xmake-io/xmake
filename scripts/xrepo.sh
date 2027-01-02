@@ -1,7 +1,9 @@
-#!/usr/bin/env bash
-BASEDIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+#!/usr/bin/env sh
+
+BASEDIR="$(cd "$( dirname "${0}" )" && pwd)"
+
 if [ -f "$BASEDIR/xmake" ]; then
-    $BASEDIR/xmake lua private.xrepo "$@"
+    "$BASEDIR/xmake" lua private.xrepo "$@"
 else
     xmake lua private.xrepo "$@"
 fi
