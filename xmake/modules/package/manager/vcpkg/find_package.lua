@@ -28,6 +28,7 @@ import("detect.sdks.find_vcpkgdir")
 import("package.manager.vcpkg.configurations")
 import("package.manager.vcpkg.utils", {alias = "vcpkg_utils"})
 import("package.manager.pkgconfig.find_package", {alias = "find_package_from_pkgconfig"})
+import("rules.c++.modules.support", {rootdir = os.programdir(), alias = "module_support"})
 
 -- extract required features from both package name and configs.features.
 function _required_features(name, configs)
@@ -96,13 +97,21 @@ function _get_package_info(name, triplet, infodirs, arch, plat, mode)
     end
     local installdir = path.directory(path.directory(path.directory(infofile)))
 
-    -- save includedirs, linkdirs and links
+    -- save includedirs, linkdirs, links and module interfaces
     local result = nil
     local pkgconfig_files = {}
+    local modulefiles = {}
+    local includeprefix = triplet .. "/include/"
+    local moduleprefix = triplet .. "/modules/"
     local info = io.readfile(infofile)
     if info then
         for _, line in ipairs(info:split('\n')) do
             local line = line:trim()
+            -- Ports share a prefix. Use the owning port's file list and preserve path case.
+            -- @see https://github.com/xmake-io/xmake/issues/7944
+            if (line:startswith(includeprefix) or line:startswith(moduleprefix)) and module_support.has_module_extension(line) then
+                table.insert(modulefiles, path.join(installdir, line))
+            end
             if plat == "windows" then
                 line = line:lower()
             end
@@ -153,6 +162,10 @@ function _get_package_info(name, triplet, infodirs, arch, plat, mode)
         end
     end
 
+    if #modulefiles > 0 then
+        result = result or {}
+        result.__cxx_module_files = modulefiles
+    end
     return result
 end
 

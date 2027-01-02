@@ -381,6 +381,22 @@ function _patch_sourcebatch(target, sourcebatch)
         local from_depmodules = table.join(depsmodules, pkgmodules)
         local localcache = support.localcache()
 
+        -- Scan package sources without Xmake metadata, preserving explicit add_files() settings.
+        local packagefiles = target:get_from("__cxx_module_files", "*")
+        if packagefiles then
+            local sources = hashset.from(sourcebatch.sourcefiles)
+            sourcebatch.package_modulefiles = {}
+            for _, files in ipairs(packagefiles) do
+                for _, file in ipairs(files) do
+                    local relative = path.relative(file, os.projectdir())
+                    if not sources:has(relative) and not from_depmodules[relative] then
+                        sourcebatch.package_modulefiles[file] = true
+                        from_depmodules[file] = {from_package = true}
+                    end
+                end
+            end
+        end
+
         local reuse = target:policy("build.c++.modules.reuse") or
                       target:policy("build.c++.modules.tryreuse")
         local reused = {}
@@ -434,6 +450,37 @@ function _patch_sourcebatch(target, sourcebatch)
     end
 end
 
+-- Only imported package interfaces and their dependencies belong in the graph.
+-- An unused interface may itself require unavailable modules, e.g. import std.
+function _select_package_modules(modules, packagefiles)
+    local candidates = {}
+    for file in pairs(packagefiles) do
+        local module = modules[file]
+        if module and module.name then
+            candidates[module.name] = candidates[module.name] or {}
+            table.insert(candidates[module.name], module)
+        end
+        modules[file] = nil
+    end
+    local queue = table.values(modules)
+    for _, module in ipairs(queue) do
+        if module.name then
+            candidates[module.name] = nil
+        end
+    end
+    for _, module in ipairs(queue) do
+        for name, dep in pairs(module.deps) do
+            if candidates[name] and not dep.headerunit then
+                for _, imported in ipairs(candidates[name]) do
+                    modules[imported.sourcefile] = imported
+                    table.insert(queue, imported)
+                end
+                candidates[name] = nil
+            end
+        end
+    end
+end
+
 function _do_computedag(target, modules, sourcebatch)
 
     profiler.enter(target:fullname(), "c++ modules", "scanner", "compute dag")
@@ -442,6 +489,9 @@ function _do_computedag(target, modules, sourcebatch)
     local changed = memcache:get2(target:fullname(), "modules.changed")
 
     if changed then
+        if sourcebatch.package_modulefiles then
+            _select_package_modules(modules, sourcebatch.package_modulefiles)
+        end
         localcache:set2(support.cachekey(target), "c++.modules", modules)
         mapper.feed(target, modules, sourcebatch.sourcefiles)
         -- check if a dependency is missing
