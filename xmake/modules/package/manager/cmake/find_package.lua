@@ -216,8 +216,11 @@ function _find_package(cmake, name, opt)
                     end
                 end
                 if is_ldflags then
-                    ldflags = ldflags or {}
-                    table.insert(ldflags, line)
+                    -- exclude cmake internal dependency file, e.g. -Wl,--dependency-file=CMakeFiles/test_ZLIB.dir/link.d
+                    if not line:startswith("-Wl,--dependency-file=") then
+                        ldflags = ldflags or {}
+                        table.insert(ldflags, line)
+                    end
                 elseif is_library then
                     -- strip library version suffix, e.g. libxxx.so.1.1 -> libxxx.so
                     if line:find(".so", 1, true) then

@@ -180,7 +180,8 @@ function libinfo(name, opt)
     -- get libs and ldflags
     local ldflags = try { function () return os.iorunv(pkgconfig, {"--libs", name}, {envs = envs}) end }
     if ldflags then
-        for _, flag in ipairs(os.argv(ldflags)) do
+        local flags = os.argv(ldflags)
+        for i, flag in ipairs(flags) do
             if flag:startswith("-L") and #flag > 2 then
                 local linkdir = flag:sub(3)
                 if linkdir and os.isdir(linkdir) then
@@ -193,10 +194,15 @@ function libinfo(name, opt)
                 result.links = result.links or {}
                 table.insert(result.links, link)
             elseif flag:startswith("-") and #flag > 1 then
+                -- keep the framework name with its flag, e.g. "-framework CoreFoundation"
+                local ldflag = flag
+                if flag == "-framework" and flags[i + 1] then
+                    ldflag = flag .. " " .. flags[i + 1]
+                end
                 result.ldflags = result.ldflags or {}
                 result.shflags = result.shflags or {}
-                table.insert(result.ldflags, flag)
-                table.insert(result.shflags, flag)
+                table.insert(result.ldflags, ldflag)
+                table.insert(result.shflags, ldflag)
             end
         end
     end
