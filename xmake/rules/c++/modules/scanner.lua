@@ -275,7 +275,7 @@ function _get_targetdeps_modules(target)
         if sourcebatches and sourcebatches["c++.build.modules.scanner"] then
             local sourcebatch = sourcebatches["c++.build.modules.scanner"]
             if sourcebatch.sourcefiles then
-                for _, sourcefile in ipairs(sourcebatch.sourcefiles) do
+                for _, sourcefile in ipairs(sourcebatch.module_sourcefiles or sourcebatch.sourcefiles) do
                     modules = modules or {}
                     if support.is_public(dep, sourcefile) or (stdmodules_set and stdmodules_set:has(sourcefile)) then
                         local _fileconfig = dep:fileconfig(sourcefile)
@@ -367,6 +367,23 @@ function get_parsefilejob_for(target, sourcefile)
 end
 
 -- patch sourcebatch
+function _sourcefile_needs_module_scan(target, sourcefile)
+    if support.has_module_extension(sourcefile) or support.is_stdmodule_file(target, sourcefile) then
+        return true
+    end
+    -- A dependency-only consumer may import a module from an included header,
+    -- so checking only the source text would miss its required BMI flags.
+    if target:data("cxx.modules.enabled") and not target:data("cxx.has_modules") then
+        return true
+    end
+    local fileconfig = target:fileconfig(sourcefile)
+    if fileconfig and (fileconfig.from_dep or fileconfig.from_package) then
+        return true
+    end
+    local sourcecode = io.readfile(sourcefile)
+    return sourcecode and (sourcecode:find("import", 1, true) or sourcecode:find("module", 1, true)) or false
+end
+
 function _patch_sourcebatch(target, sourcebatch)
 
     local memcache = support.memcache()
@@ -408,10 +425,17 @@ function _patch_sourcebatch(target, sourcebatch)
             table.insert(sourcebatch.sourcefiles, sourcefile)
             target:fileconfig_add(sourcefile, fileconfig)
         end
+        local module_sourcefiles = {}
+        for _, sourcefile in ipairs(sourcebatch.sourcefiles) do
+            if _sourcefile_needs_module_scan(target, sourcefile) then
+                table.insert(module_sourcefiles, sourcefile)
+            end
+        end
+        sourcebatch.module_sourcefiles = module_sourcefiles
         sourcebatch.sourcekind = "cxx"
         sourcebatch.objectfiles = {}
         sourcebatch.dependfiles = {}
-        for _, sourcefile in ipairs(sourcebatch.sourcefiles) do
+        for _, sourcefile in ipairs(sourcebatch.module_sourcefiles) do
             local reused, from = support.is_reused(target, sourcefile)
             local _target = reused and from or target
             local objectfile = _target:objectfile(sourcefile)
@@ -419,10 +443,10 @@ function _patch_sourcebatch(target, sourcebatch)
             table.insert(sourcebatch.dependfiles, dependfile)
         end
 
-        table.sort(sourcebatch.sourcefiles)
+        table.sort(sourcebatch.module_sourcefiles)
         memcache:set2(target:fullname(), "cached_sourcebatch", table.clone(sourcebatch))
 
-        local keys = #sourcebatch.sourcefiles > 0 and table.concat(sourcebatch.sourcefiles) or "_"
+        local keys = #sourcebatch.module_sourcefiles > 0 and table.concat(sourcebatch.module_sourcefiles) or "_"
         local sum = hash.strhash64(keys)
         local cached_sum = localcache:get2(support.cachekey(target), "sourcebatch_sum")
         if not cached_sum or cached_sum ~= sum then
@@ -443,7 +467,7 @@ function _do_computedag(target, modules, sourcebatch)
 
     if changed then
         localcache:set2(support.cachekey(target), "c++.modules", modules)
-        mapper.feed(target, modules, sourcebatch.sourcefiles)
+        mapper.feed(target, modules, sourcebatch.module_sourcefiles or sourcebatch.sourcefiles)
         -- check if a dependency is missing
         local modules_names = hashset.from(table.keys(mapper.get_mapper_for(target)))
         for _, module in pairs(modules) do
@@ -462,10 +486,12 @@ function _do_computedag(target, modules, sourcebatch)
         local sourcebatches = target:sourcebatches()
         if sourcebatches and sourcebatches["c++.build"] then
             local cxx_sourcebatch = sourcebatches["c++.build"]
+            local cxx_sourcefiles = table.clone(cxx_sourcebatch.sourcefiles or {})
             cxx_sourcebatch.sourcefiles = {}
             cxx_sourcebatch.dependfiles = {}
             cxx_sourcebatch.objectfiles = {}
-            for _, sourcefile in ipairs(sourcebatch.sourcefiles) do
+            local sourcefiles = table.unique(table.join(cxx_sourcefiles, sourcebatch.module_sourcefiles or sourcebatch.sourcefiles))
+            for _, sourcefile in ipairs(sourcefiles) do
                 -- Dependency implementation units are already compiled into the library,
                 -- and reused sources get their objects from the owning target.
                 if not support.has_module_extension(sourcefile) and
@@ -541,7 +567,7 @@ function _schedule_module_dependencies_scan(target, jobgraph, sourcebatch)
         local scangroup = get_scangroup_for(target)
         local has_scanjob = false
         jobgraph:group(scangroup, function()
-            for _, sourcefile in ipairs(sourcebatch.sourcefiles) do
+            for _, sourcefile in ipairs(sourcebatch.module_sourcefiles or sourcebatch.sourcefiles) do
                 local reused, _ = support.is_reused(target, sourcefile)
                 if not reused then
                     local scanfilejob = get_scanfilejob_for(target, sourcefile)
@@ -558,7 +584,7 @@ function _schedule_module_dependencies_scan(target, jobgraph, sourcebatch)
         local modules
         local parsegroup = get_parsegroup_for(target)
         jobgraph:group(parsegroup, function()
-            for _, sourcefile in ipairs(sourcebatch.sourcefiles) do
+            for _, sourcefile in ipairs(sourcebatch.module_sourcefiles or sourcebatch.sourcefiles) do
                 local parsefilejob = get_parsefilejob_for(target, sourcefile)
                 if not jobgraph:has(parsefilejob) then
                     jobgraph:add(parsefilejob, function(_, _, opt)
@@ -926,13 +952,24 @@ function after_scan(target)
             assert(sourcebatch_builder)
             sourcebatch_builder.objectfiles = objectfiles
         end
+    elseif target:data("cxx.modules.enabled") then
+        -- Dependency-only consumers compile through the regular C++ rule, so
+        -- attach the module mapper flags there instead of scheduling objects
+        -- on the module builder jobgraph.
+        local modules = get_modules(target)
+        local built_modules = sort_modules_by_dependencies(target, modules)
+        local builder = support.import_implementation_of(target, "builder")
+        if builder.append_requires_flags then
+            builder.append_requires_flags(target, built_modules)
+        end
     end
 end
 
 function main(target, jobgraph, sourcebatch)
     profiler.enter(target:fullname(), "c++ modules", "scanner", "scan")
     local compile_commands = os.getenv("XMAKE_IN_PROJECT_GENERATOR") and os.getenv("XMAKE_IN_COMPILE_COMMANDS_PROJECT_GENERATOR")
-    if target:data("cxx.has_modules") and (not os.getenv("XMAKE_IN_PROJECT_GENERATOR") or compile_commands) then
+    if target:data("cxx.modules.enabled") and
+       (not os.getenv("XMAKE_IN_PROJECT_GENERATOR") or compile_commands) then
         local memcache = support.memcache()
         local targets = memcache:get("targets") or {}
         targets[target:fullname()] = {}
